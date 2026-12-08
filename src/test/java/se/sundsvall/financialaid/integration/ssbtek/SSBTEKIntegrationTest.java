@@ -11,6 +11,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import se.sundsvall.dept44.problem.ThrowableProblem;
 import se.sundsvall.dept44.requestid.RequestId;
 import se.sundsvall.financialaid.Constants;
 import ssbtek.ArbetsformedlingenSvar;
@@ -30,7 +31,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
 @ExtendWith({
 	MockitoExtension.class, OutputCaptureExtension.class
@@ -66,6 +69,24 @@ class SSBTEKIntegrationTest {
 			Constants.AGENCY_TNS,
 			Constants.AGENCY_MIV);
 		assertThat(result).allSatisfy((key, value) -> assertThat(value).isEqualTo(Map.of()));
+	}
+
+	@Test
+	void getFinancialAid_withFromDateAfterToDate_throwsBadRequestWithoutCallingSsbtek() {
+		assertThatThrownBy(() -> integration.getFinancialAid(PERSONAL_NUMBER, TO_DATE, FROM_DATE))
+			.isInstanceOf(ThrowableProblem.class)
+			.hasMessageContaining("fromDate must not be after toDate")
+			.satisfies(thrown -> assertThat(((ThrowableProblem) thrown).getStatus().value()).isEqualTo(BAD_REQUEST.value()));
+		verifyNoInteractions(client);
+	}
+
+	@Test
+	void getFinancialAid_withSameFromAndToDate_callsSsbtek() {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, FROM_DATE);
+
+		verify(client).getBaseServiceInformation(any());
 	}
 
 	@Test

@@ -12,6 +12,7 @@ import javax.xml.datatype.XMLGregorianCalendar;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.requestid.RequestId;
 import se.sundsvall.financialaid.Constants;
 import se.sundsvall.financialaid.service.ResponseMapper;
@@ -37,6 +38,7 @@ import ssbtek.Tidsperiod;
 import ssbtek.Transportstyrelsen;
 import ssbtek.TransportstyrelsenSvar;
 
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
 @Component
@@ -65,6 +67,9 @@ public class SSBTEKIntegration {
 	}
 
 	public Map<String, Map<String, Object>> getFinancialAid(final String personalNumber, final LocalDate fromDate, final LocalDate toDate) {
+		if (fromDate.isAfter(toDate)) {
+			throw Problem.valueOf(BAD_REQUEST, "fromDate must not be after toDate");
+		}
 		LOG.info("Received financial aid request: personalNumber={}, fromDate={}, toDate={}",
 			sanitizeForLogging(personalNumber),
 			sanitizeForLogging(fromDate.toString()),
