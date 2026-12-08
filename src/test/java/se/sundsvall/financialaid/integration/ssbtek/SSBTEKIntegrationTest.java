@@ -67,8 +67,8 @@ class SSBTEKIntegrationTest {
 			Constants.AGENCY_SKV,
 			Constants.AGENCY_SO,
 			Constants.AGENCY_TNS,
-			Constants.AGENCY_MIV);
-		assertThat(result).allSatisfy((key, value) -> assertThat(value).isEqualTo(Map.of()));
+			Constants.AGENCY_MIV)
+			.allSatisfy((key, value) -> assertThat(value).isEqualTo(Map.of()));
 	}
 
 	@Test
