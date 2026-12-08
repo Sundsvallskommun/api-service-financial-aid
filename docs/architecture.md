@@ -25,7 +25,7 @@ SSBTEK is the only system the service calls. See [ssbtek.md](ssbtek.md).
 |-------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
 | `GET /{municipalityId}/financial-aid?personalNumber=&fromDate=&toDate=` | Asks SSBTEK about `personalNumber` for the period `fromDate` to `toDate` (ISO dates) and returns one object per agency key |
 
-`municipalityId` is read from the path but not used or validated. See [todo/validation.md](todo/validation.md).
+`municipalityId` must be a valid municipality id but is otherwise not used.
 
 ## Layers
 
@@ -52,13 +52,13 @@ response. The caller cannot tell these apart; only the log can (see Logging belo
 
 ## When something fails
 
-|                                     Failure                                      |                             Where                             |                    Response                     |
-|----------------------------------------------------------------------------------|---------------------------------------------------------------|-------------------------------------------------|
-| A required query parameter is missing or a date is not ISO                       | Spring and dept44                                             | 400                                             |
-| SSBTEK answers with a SOAP fault                                                 | `SSBTEKClient`                                                | 502, detail `Communication failure with SSBTEK` |
-| Transport failure: connection refused, TLS handshake, timeout, HTTP error status | `SSBTEKClient`                                                | 502, same detail                                |
-| The circuit breaker `ssbtek` is open                                             | `@CircuitBreaker` on `SSBTEKClient.getBaseServiceInformation` | 503                                             |
-| An agency's answer cannot be parsed                                              | `ResponseMapper`, `XmlToJsonUtil`                             | 500; the exception message names the agency     |
+|                                         Failure                                         |                             Where                             |                    Response                     |
+|-----------------------------------------------------------------------------------------|---------------------------------------------------------------|-------------------------------------------------|
+| A required query parameter is missing, a date is not ISO or `municipalityId` is invalid | Spring and dept44                                             | 400                                             |
+| SSBTEK answers with a SOAP fault                                                        | `SSBTEKClient`                                                | 502, detail `Communication failure with SSBTEK` |
+| Transport failure: connection refused, TLS handshake, timeout, HTTP error status        | `SSBTEKClient`                                                | 502, same detail                                |
+| The circuit breaker `ssbtek` is open                                                    | `@CircuitBreaker` on `SSBTEKClient.getBaseServiceInformation` | 503                                             |
+| An agency's answer cannot be parsed                                                     | `ResponseMapper`, `XmlToJsonUtil`                             | 500; the exception message names the agency     |
 
 The 502 detail is the same for every upstream failure, so the response says nothing about SSBTEK's internals or its
 fault text. The cause is in the log. There is no resilience4j configuration in `application.yml`, so the circuit
