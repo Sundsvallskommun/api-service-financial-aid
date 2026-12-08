@@ -38,6 +38,7 @@ import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 })
 class SSBTEKClientTest {
 
+	private static final String SSBTEK_NAMESPACE = "http://schema.forsakringskassan.se/integration/ssbt/10";
 	private static final Jaxb2Marshaller MARSHALLER = createMarshaller();
 
 	@Mock
@@ -82,7 +83,7 @@ class SSBTEKClientTest {
 			.hasMessageContaining(SSBTEKClient.SANITIZED_DETAIL)
 			.satisfies(thrown -> assertThat(((ThrowableProblem) thrown).getStatus().value()).isEqualTo(BAD_GATEWAY.value()));
 		assertThat(output.getOut())
-			.contains("SSBTEK returned SOAP fault: faultCode={http://schemas.xmlsoap.org/soap/envelope/}Server, felkod=SSBT-TIMEOUT")
+			.contains("SSBTEK returned SOAP fault: faultCode={http://schemas.xmlsoap.org/soap/envelope/}Server, felkod=SSBT-TIMEOUT, faultDetail=[{http://schema.forsakringskassan.se/integration/ssbt/10}hamtaBastjanstInformationFault], durationMs=")
 			.doesNotContain("199001011234")
 			.doesNotContain("Fault string");
 	}
@@ -93,13 +94,13 @@ class SSBTEKClientTest {
 
 		assertThatThrownBy(() -> client.getBaseServiceInformation(new SammansattBastjanstFraga()))
 			.isInstanceOf(ThrowableProblem.class);
-		assertThat(output.getOut()).contains("SSBTEK returned SOAP fault: faultCode={http://schemas.xmlsoap.org/soap/envelope/}Server, felkod=null");
+		assertThat(output.getOut()).contains("SSBTEK returned SOAP fault: faultCode={http://schemas.xmlsoap.org/soap/envelope/}Server, felkod=null, faultDetail=[], durationMs=");
 	}
 
 	@Test
 	void getBaseServiceInformation_onSoapFaultWithUnreadableDetail_logsFaultCodeOnly(final CapturedOutput output) throws Exception {
 		final var faultMessage = faultMessage();
-		faultMessage.getSoapBody().getFault().addFaultDetail().addFaultDetailElement(new QName("urn:unknown", "unknown"));
+		faultMessage.getSoapBody().getFault().addFaultDetail().addFaultDetailElement(new QName(SSBTEK_NAMESPACE, "hamtaBastjanstInformationFault"));
 		final var unmarshaller = mock(Unmarshaller.class);
 		when(unmarshaller.unmarshal(any())).thenThrow(new UnmarshallingFailureException("unknown element"));
 		when(template.getUnmarshaller()).thenReturn(unmarshaller);
@@ -109,7 +110,23 @@ class SSBTEKClientTest {
 			.isInstanceOf(ThrowableProblem.class);
 		assertThat(output.getOut())
 			.contains("Failed to read SSBTEK fault detail: org.springframework.oxm.UnmarshallingFailureException")
-			.contains("SSBTEK returned SOAP fault: faultCode={http://schemas.xmlsoap.org/soap/envelope/}Server, felkod=null");
+			.contains("SSBTEK returned SOAP fault: faultCode={http://schemas.xmlsoap.org/soap/envelope/}Server, felkod=null, faultDetail=[{" + SSBTEK_NAMESPACE + "}hamtaBastjanstInformationFault], durationMs=");
+	}
+
+	@Test
+	void getBaseServiceInformation_onFaultFromOtherLayer_logsDetailNameWithoutText(final CapturedOutput output) throws Exception {
+		final var faultMessage = faultMessage();
+		faultMessage.getSoapBody().getFault().addFaultDetail()
+			.addFaultDetailElement(new QName("http://schema.forsakringskassan.se/emottagning", "FK.Emot.ErrorResponse"))
+			.addText("Internt tekniskt fel");
+		when(template.marshalSendAndReceive(any(Object.class))).thenThrow(new SoapFaultClientException(faultMessage));
+
+		assertThatThrownBy(() -> client.getBaseServiceInformation(new SammansattBastjanstFraga()))
+			.isInstanceOf(ThrowableProblem.class);
+		assertThat(output.getOut())
+			.containsPattern("felkod=null, faultDetail=\\[\\{http://schema.forsakringskassan.se/emottagning}FK.Emot.ErrorResponse], durationMs=\\d+")
+			.doesNotContain("Internt tekniskt fel")
+			.doesNotContain("Failed to read SSBTEK fault detail");
 	}
 
 	@Test
@@ -119,7 +136,7 @@ class SSBTEKClientTest {
 		assertThatThrownBy(() -> client.getBaseServiceInformation(new SammansattBastjanstFraga()))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY);
-		assertThat(output.getOut()).contains("SSBTEK transport failure: org.springframework.ws.client.WebServiceTransportException: Service Unavailable [503]");
+		assertThat(output.getOut()).contains("SSBTEK transport failure: org.springframework.ws.client.WebServiceTransportException: Service Unavailable [503], durationMs=");
 	}
 
 	private static SoapMessage faultMessage() throws Exception {
@@ -151,6 +168,6 @@ class SSBTEKClientTest {
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY)
 			.hasMessageContaining(SSBTEKClient.SANITIZED_DETAIL)
 			.hasMessageNotContaining("Read timed out");
-		assertThat(output.getOut()).contains("SSBTEK transport failure: java.net.SocketTimeoutException: Read timed out");
+		assertThat(output.getOut()).contains("SSBTEK transport failure: java.net.SocketTimeoutException: Read timed out, durationMs=");
 	}
 }

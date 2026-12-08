@@ -69,22 +69,24 @@ public class SSBTEKIntegration {
 			sanitizeForLogging(personalNumber),
 			sanitizeForLogging(fromDate.toString()),
 			sanitizeForLogging(toDate.toString()));
+		final var start = System.nanoTime();
 		final var response = client.getBaseServiceInformation(buildRequest(personalNumber, fromDate, toDate));
 		final var responseData = response.getSvarsdata();
-		logResponseStatus(responseData);
+		logResponseStatus(responseData, SSBTEKClient.elapsedMs(start));
 
 		return mapResponse(responseData);
 	}
 
-	private static void logResponseStatus(final SammansattBastjanstSvarData responseData) {
-		LOG.info("SSBTEK response status: af={}, csn={}, fk={}, skv={}, so={}, tns={}, miv={}",
+	private static void logResponseStatus(final SammansattBastjanstSvarData responseData, final long durationMs) {
+		LOG.info("SSBTEK response status: af={}, csn={}, fk={}, skv={}, so={}, tns={}, miv={}, durationMs={}",
 			status(responseData.getAF(), ArbetsformedlingenSvar::getData, ArbetsformedlingenSvar::getError),
 			status(responseData.getCSN(), CsnSvar::getData, CsnSvar::getError),
 			status(responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError),
 			status(responseData.getSKV(), SkatteverketSvar::getData, SkatteverketSvar::getError),
 			status(responseData.getSO(), AkassornasSamorganisationSvar::getData, AkassornasSamorganisationSvar::getError),
 			status(responseData.getTNS(), TransportstyrelsenSvar::getData, TransportstyrelsenSvar::getError),
-			status(responseData.getMIV(), MigrationsverketSvar::getData, MigrationsverketSvar::getError));
+			status(responseData.getMIV(), MigrationsverketSvar::getData, MigrationsverketSvar::getError),
+			durationMs);
 	}
 
 	/**

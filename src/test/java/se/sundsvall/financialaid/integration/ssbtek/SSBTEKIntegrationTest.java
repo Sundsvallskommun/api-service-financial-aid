@@ -182,7 +182,7 @@ class SSBTEKIntegrationTest {
 		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
 
 		assertThat(output.getOut())
-			.contains("SSBTEK response status: af=ERROR(SSBT/TIMEOUT), csn=DATA, fk=EMPTY, skv=MISSING, so=MISSING, tns=MISSING, miv=MISSING")
+			.containsPattern("SSBTEK response status: af=ERROR\\(SSBT/TIMEOUT\\), csn=DATA, fk=EMPTY, skv=MISSING, so=MISSING, tns=MISSING, miv=MISSING, durationMs=\\d+")
 			.doesNotContain("Timeout for");
 	}
 
