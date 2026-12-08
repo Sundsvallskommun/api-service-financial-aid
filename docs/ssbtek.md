@@ -1,0 +1,70 @@
+# SSBTEK
+
+Försäkringskassan's composite service (Sammansatt bastjänst, v10). One SOAP call asks up to seven agencies about one
+person for a period.
+
+## Used by
+
+`SSBTEKIntegration.getFinancialAid`, for every call to `GET /{municipalityId}/financial-aid`.
+
+## Calls
+
+The service makes one call: `hamtaBastjanstInformation`, SOAP 1.1, document/literal, with an empty `SOAPAction`. The
+contract is `src/main/resources/contract/v10/se/forsakringskassan/schema/integration/ssbt/_10/Sammansatt_Bastjanst_v10.wsdl`.
+The WSDL also has `testaBastjanstInformation`, which the service does not call.
+
+The request, built in `SSBTEKIntegration.buildRequest`:
+
+| Field | Value |
+|---|---|
+| `korrelationsid` | The incoming request id (`x-request-id`) |
+| `fraganSkallInkluderasISvaret` | `false` |
+| `ingivare` | Organisation number `162120002411`, `Sundsvalls kommun`, handläggare `system` |
+| `personidentitet` | `personalNumber` |
+| `arendeidentitet` | A new random UUID per call |
+| `tidsperiod` | `fromDate` to `toDate` |
+| `syfte`, `lagtext` | Fixed texts citing 11 kap. 11 a § socialtjänstlagen and 5 § förordning (2008:975) |
+| `specifikaFrageparametrar` | All seven agencies with `inkludera="true"` |
+
+For Försäkringskassan the request also carries a LEFI query: version `v9`, aktörsid `026-51`, and `lefiJsonFraga`,
+a JSON document built from `Constants.LEFI_JSON_TEMPLATE`. It asks for every benefit code the LEFI v9 contract
+defines (`src/main/resources/contract/v10/se/forsakringskassan/schema/lefi/lefi-formansinformation-v9.openapi.yaml`),
+and only `FK:GEPI` under `ovrigInformation`. The reason is in the comment on the template. `LefiQueryCoverageTest`
+fails if the contract gains a code the template does not ask for.
+
+The response has one element per agency, each holding either `data` or `error`. How each agency's `data` becomes
+JSON:
+
+| Agency | Format in the response | Mapped by |
+|---|---|---|
+| `csn`, `skv` | XML bytes | `XmlToJsonUtil.convert` |
+| `fk` | LEFI JSON bytes in `lefiJsonSvar` | Jackson |
+| `af`, `so`, `tns`, `miv` | JAXB objects | `XmlToJsonUtil.convertJaxb` |
+
+## Authentication
+
+Mutual TLS. The client certificate and key come from a keystore given base64-encoded in
+`integration.ssbtek.key-store-as-base64`, with its password in `integration.ssbtek.key-store-password`. Both are
+required. TODO: which certificate authority issues the certificate and who orders it.
+
+## Code and configuration
+
+| What | Where |
+|---|---|
+| Request and response mapping | `src/main/java/se/sundsvall/financialaid/integration/ssbtek/SSBTEKIntegration.java` |
+| Sending and failure handling | `src/main/java/se/sundsvall/financialaid/integration/ssbtek/SSBTEKClient.java` |
+| `WebServiceTemplate` with mTLS and timeouts | `src/main/java/se/sundsvall/financialaid/integration/ssbtek/configuration/SSBTEKConfiguration.java` |
+| Properties `integration.ssbtek.*` | `src/main/java/se/sundsvall/financialaid/integration/ssbtek/configuration/SSBTEKProperties.java`, described in the root [README](../README.md#configuration) |
+| Generated SOAP classes, package `ssbtek` | `jaxb-maven-plugin` execution `ssbtek` in `pom.xml` |
+
+## Behaviour worth knowing
+
+- The connect timeout is 5 seconds and the read timeout 30 seconds (`integration.ssbtek.connect-timeout` and
+  `read-timeout` in `application.yml`). TODO: how long SSBTEK waits for a slow agency before it answers without it.
+- An agency failing does not fail the call. Its error comes back in the agency's `error` element with `kalla` (`SSBT`
+  or `BT`), `felkod` and `felmeddelande`. The service logs `kalla` and `felkod` and returns an empty object for that
+  agency.
+- A SOAP fault can come from SSBTEK itself, with a `hamtaBastjanstInformationFault` detail holding `felkod`, or from a
+  layer in front of it at Försäkringskassan, such as `FK.Emot.ErrorResponse`. The log names the detail element, which
+  tells them apart.
+- TODO: which source addresses Försäkringskassan lets through, per environment.

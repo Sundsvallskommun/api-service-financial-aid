@@ -40,12 +40,6 @@ cd api-service-financial-aid
 mvn spring-boot:run
 ```
 
-- Using Gradle:
-
-```bash
-gradle bootRun
-```
-
 ## API Documentation
 
 Access the API documentation via:
@@ -61,7 +55,7 @@ See the [API Documentation](#api-documentation) for detailed information on avai
 ### Example Request
 
 ```bash
-curl -X 'GET' 'http://localhost:8080/financial-aid?personalNumber=199001011234&fromDate=2025-01-01&toDate=2025-06-30'
+curl -X 'GET' 'http://localhost:8080/2281/financial-aid?personalNumber=199001011234&fromDate=2025-01-01&toDate=2025-06-30'
 ```
 
 ## Configuration
@@ -71,26 +65,15 @@ Configuration is crucial for the application to run successfully. Ensure all nec
 
 ### Key Configuration Parameters
 
-- **Server Port:**
+| Property | Environment variable | Default | Meaning |
+|---|---|---|---|
+| `integration.ssbtek.url` | `SSBTEK_URL` | none, required | SSBTEK endpoint URL |
+| `integration.ssbtek.connect-timeout` | | `5` | Connect timeout to SSBTEK, in seconds |
+| `integration.ssbtek.read-timeout` | | `30` | Read timeout for the SSBTEK response, in seconds |
+| `integration.ssbtek.key-store-as-base64` | `SSBTEK_KEYSTORE_BASE64` | none, required | Base64-encoded keystore with the client certificate for mTLS |
+| `integration.ssbtek.key-store-password` | `SSBTEK_KEYSTORE_PASSWORD` | none, required | Password for the keystore |
 
-```yaml
-server:
-  port: 8080
-```
-
-- **Integration Settings:**
-
-```yaml
-integration:
-  ssbtek:
-    url: <ssbtek-endpoint-url>
-    connect-timeout: <connect-timeout-seconds>
-    read-timeout: <read-timeout-seconds>
-    key-store-as-base64: <base64-encoded-keystore>
-    key-store-password: <keystore-password>
-```
-
-The `key-store-as-base64` and `key-store-password` fields are optional. When omitted (or left blank) the service skips mTLS configuration and uses the default HTTP client.
+The service does not start if a required property is blank.
 
 ### Additional Notes
 

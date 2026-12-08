@@ -1,0 +1,82 @@
+# Architecture
+
+The service fetches what seven Swedish agencies know about one person for a period and returns it as JSON. Social
+welfare caseworkers use the answer as a basis for decisions on financial aid. The service has no database and no
+state of its own: every request is one call to Försäkringskassan's composite service SSBTEK (Sammansatt bastjänst),
+which asks the agencies on the service's behalf.
+
+The agencies, by the key they have in the response:
+
+| Key | Agency |
+|---|---|
+| `af` | Arbetsförmedlingen |
+| `csn` | Centrala studiestödsnämnden |
+| `fk` | Försäkringskassan |
+| `skv` | Skatteverket |
+| `so` | Arbetslöshetskassornas samorganisation |
+| `tns` | Transportstyrelsen |
+| `miv` | Migrationsverket |
+
+SSBTEK is the only system the service calls. See [ssbtek.md](ssbtek.md).
+
+## Endpoints
+
+| Method and path | Does |
+|---|---|
+| `GET /{municipalityId}/financial-aid?personalNumber=&fromDate=&toDate=` | Asks SSBTEK about `personalNumber` for the period `fromDate` to `toDate` (ISO dates) and returns one object per agency key |
+
+`municipalityId` is read from the path but not used or validated. See [todo/validation.md](todo/validation.md).
+
+## Layers
+
+| Layer | Package | Classes |
+|---|---|---|
+| API | `se.sundsvall.financialaid.api` | `FinancialAidResource` |
+| Integration | `se.sundsvall.financialaid.integration.ssbtek` | `SSBTEKIntegration` builds the request, logs the outcome and maps the response. `SSBTEKClient` sends it and turns failures into problems |
+| Integration configuration | `se.sundsvall.financialaid.integration.ssbtek.configuration` | `SSBTEKConfiguration`, `SSBTEKProperties` |
+| Mapping | `se.sundsvall.financialaid.service` | `ResponseMapper` (one method per agency), `XmlToJsonUtil` |
+| Configuration | `se.sundsvall.financialaid.configuration` | `PayloadLoggerSilencer` |
+
+The SOAP classes in package `ssbtek` are generated from the WSDL at build time and are not checked in.
+
+A request runs like this:
+
+1. `FinancialAidResource` passes the query parameters unchanged to `SSBTEKIntegration.getFinancialAid`.
+2. `SSBTEKIntegration` builds a `hamtaBastjanstInformation` request with all seven agencies included, and
+   `SSBTEKClient` sends it.
+3. `SSBTEKIntegration` maps each agency's answer to a `Map` with `ResponseMapper` and returns the seven maps keyed as
+   in the table above.
+
+An agency that answered with an error, answered without data or did not answer at all gives an empty object in the
+response. The caller cannot tell these apart; only the log can (see Logging below).
+
+## When something fails
+
+| Failure | Where | Response |
+|---|---|---|
+| A required query parameter is missing or a date is not ISO | Spring and dept44 | 400. TODO: no test covers this, see [todo/tests.md](todo/tests.md) |
+| SSBTEK answers with a SOAP fault | `SSBTEKClient` | 502, detail `Communication failure with SSBTEK` |
+| Transport failure: connection refused, TLS handshake, timeout, HTTP error status | `SSBTEKClient` | 502, same detail |
+| The circuit breaker `ssbtek` is open | `@CircuitBreaker` on `SSBTEKClient.getBaseServiceInformation` | 503 |
+| An agency's answer cannot be parsed | `ResponseMapper`, `XmlToJsonUtil` | 500; the exception message names the agency |
+
+The 502 detail is the same for every upstream failure, so the response says nothing about SSBTEK's internals or its
+fault text. The cause is in the log. There is no resilience4j configuration in `application.yml`, so the circuit
+breaker runs with dept44's defaults.
+
+## Logging
+
+The responses hold sensitive personal data, so logging is limited on purpose:
+
+- `PayloadLoggerSilencer` forces the logger `se.sundsvall.dept44.payload` to `OFF`. It is registered in
+  `src/main/resources/META-INF/spring.factories` so that it wins over dept44's own setting. No request or response
+  body is logged, incoming or outgoing.
+- The personal number is logged on one line only: `Received financial aid request`, with the dates.
+- `SSBTEK response status` logs, per agency, `DATA`, `EMPTY`, `MISSING` or `ERROR(kalla/felkod)`, and the call's
+  duration. The agency's `felmeddelande` is never logged, since it is free text that may hold personal data.
+- A SOAP fault logs the fault code, `felkod`, the names of the detail elements and the duration. The fault string and
+  the detail text are never logged.
+- A transport failure logs the root cause's class and message and the duration.
+- A parse failure names the agency and the exception class, never the content that failed to parse.
+
+The request id (`x-request-id`) is sent to SSBTEK as `korrelationsid`, so one call can be traced in both systems.
