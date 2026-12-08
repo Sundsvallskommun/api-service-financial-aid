@@ -7,35 +7,35 @@ which asks the agencies on the service's behalf.
 
 The agencies, by the key they have in the response:
 
-| Key | Agency |
-|---|---|
-| `af` | Arbetsförmedlingen |
-| `csn` | Centrala studiestödsnämnden |
-| `fk` | Försäkringskassan |
-| `skv` | Skatteverket |
-| `so` | Arbetslöshetskassornas samorganisation |
-| `tns` | Transportstyrelsen |
-| `miv` | Migrationsverket |
+|  Key  |                 Agency                 |
+|-------|----------------------------------------|
+| `af`  | Arbetsförmedlingen                     |
+| `csn` | Centrala studiestödsnämnden            |
+| `fk`  | Försäkringskassan                      |
+| `skv` | Skatteverket                           |
+| `so`  | Arbetslöshetskassornas samorganisation |
+| `tns` | Transportstyrelsen                     |
+| `miv` | Migrationsverket                       |
 
 SSBTEK is the only system the service calls. See [ssbtek.md](ssbtek.md).
 
 ## Endpoints
 
-| Method and path | Does |
-|---|---|
+|                             Method and path                             |                                                            Does                                                            |
+|-------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
 | `GET /{municipalityId}/financial-aid?personalNumber=&fromDate=&toDate=` | Asks SSBTEK about `personalNumber` for the period `fromDate` to `toDate` (ISO dates) and returns one object per agency key |
 
 `municipalityId` is read from the path but not used or validated. See [todo/validation.md](todo/validation.md).
 
 ## Layers
 
-| Layer | Package | Classes |
-|---|---|---|
-| API | `se.sundsvall.financialaid.api` | `FinancialAidResource` |
-| Integration | `se.sundsvall.financialaid.integration.ssbtek` | `SSBTEKIntegration` builds the request, logs the outcome and maps the response. `SSBTEKClient` sends it and turns failures into problems |
-| Integration configuration | `se.sundsvall.financialaid.integration.ssbtek.configuration` | `SSBTEKConfiguration`, `SSBTEKProperties` |
-| Mapping | `se.sundsvall.financialaid.service` | `ResponseMapper` (one method per agency), `XmlToJsonUtil` |
-| Configuration | `se.sundsvall.financialaid.configuration` | `PayloadLoggerSilencer` |
+|           Layer           |                           Package                            |                                                                 Classes                                                                  |
+|---------------------------|--------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| API                       | `se.sundsvall.financialaid.api`                              | `FinancialAidResource`                                                                                                                   |
+| Integration               | `se.sundsvall.financialaid.integration.ssbtek`               | `SSBTEKIntegration` builds the request, logs the outcome and maps the response. `SSBTEKClient` sends it and turns failures into problems |
+| Integration configuration | `se.sundsvall.financialaid.integration.ssbtek.configuration` | `SSBTEKConfiguration`, `SSBTEKProperties`                                                                                                |
+| Mapping                   | `se.sundsvall.financialaid.service`                          | `ResponseMapper` (one method per agency), `XmlToJsonUtil`                                                                                |
+| Configuration             | `se.sundsvall.financialaid.configuration`                    | `PayloadLoggerSilencer`                                                                                                                  |
 
 The SOAP classes in package `ssbtek` are generated from the WSDL at build time and are not checked in.
 
@@ -52,13 +52,13 @@ response. The caller cannot tell these apart; only the log can (see Logging belo
 
 ## When something fails
 
-| Failure | Where | Response |
-|---|---|---|
-| A required query parameter is missing or a date is not ISO | Spring and dept44 | 400. TODO: no test covers this, see [todo/tests.md](todo/tests.md) |
-| SSBTEK answers with a SOAP fault | `SSBTEKClient` | 502, detail `Communication failure with SSBTEK` |
-| Transport failure: connection refused, TLS handshake, timeout, HTTP error status | `SSBTEKClient` | 502, same detail |
-| The circuit breaker `ssbtek` is open | `@CircuitBreaker` on `SSBTEKClient.getBaseServiceInformation` | 503 |
-| An agency's answer cannot be parsed | `ResponseMapper`, `XmlToJsonUtil` | 500; the exception message names the agency |
+|                                     Failure                                      |                             Where                             |                              Response                              |
+|----------------------------------------------------------------------------------|---------------------------------------------------------------|--------------------------------------------------------------------|
+| A required query parameter is missing or a date is not ISO                       | Spring and dept44                                             | 400. TODO: no test covers this, see [todo/tests.md](todo/tests.md) |
+| SSBTEK answers with a SOAP fault                                                 | `SSBTEKClient`                                                | 502, detail `Communication failure with SSBTEK`                    |
+| Transport failure: connection refused, TLS handshake, timeout, HTTP error status | `SSBTEKClient`                                                | 502, same detail                                                   |
+| The circuit breaker `ssbtek` is open                                             | `@CircuitBreaker` on `SSBTEKClient.getBaseServiceInformation` | 503                                                                |
+| An agency's answer cannot be parsed                                              | `ResponseMapper`, `XmlToJsonUtil`                             | 500; the exception message names the agency                        |
 
 The 502 detail is the same for every upstream failure, so the response says nothing about SSBTEK's internals or its
 fault text. The cause is in the log. There is no resilience4j configuration in `application.yml`, so the circuit

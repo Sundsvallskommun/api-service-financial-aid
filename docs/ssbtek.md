@@ -15,16 +15,16 @@ The WSDL also has `testaBastjanstInformation`, which the service does not call.
 
 The request, built in `SSBTEKIntegration.buildRequest`:
 
-| Field | Value |
-|---|---|
-| `korrelationsid` | The incoming request id (`x-request-id`) |
-| `fraganSkallInkluderasISvaret` | `false` |
-| `ingivare` | Organisation number `162120002411`, `Sundsvalls kommun`, handläggare `system` |
-| `personidentitet` | `personalNumber` |
-| `arendeidentitet` | A new random UUID per call |
-| `tidsperiod` | `fromDate` to `toDate` |
-| `syfte`, `lagtext` | Fixed texts citing 11 kap. 11 a § socialtjänstlagen and 5 § förordning (2008:975) |
-| `specifikaFrageparametrar` | All seven agencies with `inkludera="true"` |
+|             Field              |                                       Value                                       |
+|--------------------------------|-----------------------------------------------------------------------------------|
+| `korrelationsid`               | The incoming request id (`x-request-id`)                                          |
+| `fraganSkallInkluderasISvaret` | `false`                                                                           |
+| `ingivare`                     | Organisation number `162120002411`, `Sundsvalls kommun`, handläggare `system`     |
+| `personidentitet`              | `personalNumber`                                                                  |
+| `arendeidentitet`              | A new random UUID per call                                                        |
+| `tidsperiod`                   | `fromDate` to `toDate`                                                            |
+| `syfte`, `lagtext`             | Fixed texts citing 11 kap. 11 a § socialtjänstlagen and 5 § förordning (2008:975) |
+| `specifikaFrageparametrar`     | All seven agencies with `inkludera="true"`                                        |
 
 For Försäkringskassan the request also carries a LEFI query: version `v9`, aktörsid `026-51`, and `lefiJsonFraga`,
 a JSON document built from `Constants.LEFI_JSON_TEMPLATE`. It asks for every benefit code the LEFI v9 contract
@@ -35,11 +35,11 @@ fails if the contract gains a code the template does not ask for.
 The response has one element per agency, each holding either `data` or `error`. How each agency's `data` becomes
 JSON:
 
-| Agency | Format in the response | Mapped by |
-|---|---|---|
-| `csn`, `skv` | XML bytes | `XmlToJsonUtil.convert` |
-| `fk` | LEFI JSON bytes in `lefiJsonSvar` | Jackson |
-| `af`, `so`, `tns`, `miv` | JAXB objects | `XmlToJsonUtil.convertJaxb` |
+|          Agency          |      Format in the response       |          Mapped by          |
+|--------------------------|-----------------------------------|-----------------------------|
+| `csn`, `skv`             | XML bytes                         | `XmlToJsonUtil.convert`     |
+| `fk`                     | LEFI JSON bytes in `lefiJsonSvar` | Jackson                     |
+| `af`, `so`, `tns`, `miv` | JAXB objects                      | `XmlToJsonUtil.convertJaxb` |
 
 ## Authentication
 
@@ -49,13 +49,13 @@ required. TODO: which certificate authority issues the certificate and who order
 
 ## Code and configuration
 
-| What | Where |
-|---|---|
-| Request and response mapping | `src/main/java/se/sundsvall/financialaid/integration/ssbtek/SSBTEKIntegration.java` |
-| Sending and failure handling | `src/main/java/se/sundsvall/financialaid/integration/ssbtek/SSBTEKClient.java` |
-| `WebServiceTemplate` with mTLS and timeouts | `src/main/java/se/sundsvall/financialaid/integration/ssbtek/configuration/SSBTEKConfiguration.java` |
-| Properties `integration.ssbtek.*` | `src/main/java/se/sundsvall/financialaid/integration/ssbtek/configuration/SSBTEKProperties.java`, described in the root [README](../README.md#configuration) |
-| Generated SOAP classes, package `ssbtek` | `jaxb-maven-plugin` execution `ssbtek` in `pom.xml` |
+|                    What                     |                                                                            Where                                                                             |
+|---------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Request and response mapping                | `src/main/java/se/sundsvall/financialaid/integration/ssbtek/SSBTEKIntegration.java`                                                                          |
+| Sending and failure handling                | `src/main/java/se/sundsvall/financialaid/integration/ssbtek/SSBTEKClient.java`                                                                               |
+| `WebServiceTemplate` with mTLS and timeouts | `src/main/java/se/sundsvall/financialaid/integration/ssbtek/configuration/SSBTEKConfiguration.java`                                                          |
+| Properties `integration.ssbtek.*`           | `src/main/java/se/sundsvall/financialaid/integration/ssbtek/configuration/SSBTEKProperties.java`, described in the root [README](../README.md#configuration) |
+| Generated SOAP classes, package `ssbtek`    | `jaxb-maven-plugin` execution `ssbtek` in `pom.xml`                                                                                                          |
 
 ## Behaviour worth knowing
 
@@ -68,3 +68,4 @@ required. TODO: which certificate authority issues the certificate and who order
   layer in front of it at Försäkringskassan, such as `FK.Emot.ErrorResponse`. The log names the detail element, which
   tells them apart.
 - TODO: which source addresses Försäkringskassan lets through, per environment.
+
