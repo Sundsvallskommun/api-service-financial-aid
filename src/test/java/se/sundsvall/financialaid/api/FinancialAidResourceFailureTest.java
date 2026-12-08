@@ -109,4 +109,28 @@ class FinancialAidResourceFailureTest {
 			.containsExactly(tuple("getFinancialAidBasis.municipalityId", "not a valid municipality ID"));
 		verifyNoInteractions(ssbtekIntegrationMock);
 	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"9001011234", "189001011234", "19900101123X"
+	})
+	void getFinancialAidBasis_withInvalidPersonalNumber(final String personalNumber) {
+		final var response = webTestClient.get()
+			.uri(builder -> builder.path(PATH)
+				.queryParam("personalNumber", personalNumber)
+				.queryParam("fromDate", FROM_DATE)
+				.queryParam("toDate", TO_DATE)
+				.build())
+			.exchange()
+			.expectStatus().isBadRequest()
+			.expectBody(ConstraintViolationProblemResponse.class)
+			.returnResult()
+			.getResponseBody();
+
+		assertThat(response).isNotNull();
+		assertThat(response.getViolations())
+			.extracting(Violation::field, Violation::message)
+			.containsExactly(tuple("getFinancialAidBasis.personalNumber", "must match the regular expression ^(19|20)[0-9]{10}$"));
+		verifyNoInteractions(ssbtekIntegrationMock);
+	}
 }
