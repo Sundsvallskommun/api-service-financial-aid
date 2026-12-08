@@ -1,36 +1,41 @@
 package se.sundsvall.financialaid.integration.ssbtek;
 
-import jakarta.xml.bind.JAXBContext;
-import jakarta.xml.bind.JAXBException;
-import jakarta.xml.bind.Marshaller;
-import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import javax.xml.datatype.DatatypeFactory;
 import javax.xml.datatype.XMLGregorianCalendar;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import se.sundsvall.dept44.requestid.RequestId;
 import se.sundsvall.financialaid.Constants;
 import se.sundsvall.financialaid.service.ResponseMapper;
 import ssbtek.AkassornasSamorganisation;
+import ssbtek.AkassornasSamorganisationSvar;
 import ssbtek.Arbetsformedlingen;
+import ssbtek.ArbetsformedlingenSvar;
 import ssbtek.Csn;
+import ssbtek.CsnSvar;
 import ssbtek.Forsakringskassan;
 import ssbtek.ForsakringskassanFraga;
+import ssbtek.ForsakringskassanSvar;
 import ssbtek.GenerellaFrageparametrar;
 import ssbtek.Ingivare;
 import ssbtek.Migrationsverket;
-import ssbtek.ObjectFactory;
+import ssbtek.MigrationsverketSvar;
 import ssbtek.SammansattBastjanstFraga;
 import ssbtek.SammansattBastjanstSvarData;
 import ssbtek.Skatteverket;
+import ssbtek.SkatteverketSvar;
 import ssbtek.SpecifikaFrageparametrar;
 import ssbtek.Tidsperiod;
 import ssbtek.Transportstyrelsen;
+import ssbtek.TransportstyrelsenSvar;
 
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
@@ -40,8 +45,6 @@ public class SSBTEKIntegration {
 	private static final Logger LOG = LoggerFactory.getLogger(SSBTEKIntegration.class);
 
 	private static final DatatypeFactory DATATYPE_FACTORY = createDatatypeFactory();
-	private static final JAXBContext JAXB_CONTEXT = createJaxbContext();
-	private static final ObjectFactory OBJECT_FACTORY = new ObjectFactory();
 	private static final String ORGANISATION_NR = "162120002411";
 	private static final String ORGANISATION_NAME = "Sundsvalls kommun";
 	private static final String FK_AKTORSID = "026-51";
@@ -52,14 +55,6 @@ public class SSBTEKIntegration {
 			return DatatypeFactory.newInstance();
 		} catch (final Exception exception) {
 			throw new IllegalStateException("Failed to init DatatypeFactory", exception);
-		}
-	}
-
-	private static JAXBContext createJaxbContext() {
-		try {
-			return JAXBContext.newInstance(SammansattBastjanstFraga.class);
-		} catch (final JAXBException exception) {
-			throw new IllegalStateException("Failed to init JAXBContext", exception);
 		}
 	}
 
@@ -74,41 +69,62 @@ public class SSBTEKIntegration {
 			sanitizeForLogging(personalNumber),
 			sanitizeForLogging(fromDate.toString()),
 			sanitizeForLogging(toDate.toString()));
-		final var request = buildRequest(personalNumber, fromDate, toDate);
-		logRequestXml(request);
-		final var response = client.getBaseServiceInformation(request);
+		final var response = client.getBaseServiceInformation(buildRequest(personalNumber, fromDate, toDate));
+		final var responseData = response.getSvarsdata();
+		logResponseStatus(responseData);
 
-		return mapResponse(response.getSvarsdata());
+		return mapResponse(responseData);
 	}
 
-	private static void logRequestXml(final SammansattBastjanstFraga request) {
-		try {
-			final var writer = new StringWriter();
-			final var marshaller = JAXB_CONTEXT.createMarshaller();
-			marshaller.setProperty(Marshaller.JAXB_FORMATTED_OUTPUT, true);
-			marshaller.marshal(OBJECT_FACTORY.createHamtaBastjanstInformation(request), writer);
-			LOG.info("SSBTEK request XML body:\n{}", sanitizeForLogging(writer.toString()));
-		} catch (final JAXBException exception) {
-			LOG.warn("Failed to marshal SSBTEK request for logging", exception);
+	private static void logResponseStatus(final SammansattBastjanstSvarData responseData) {
+		LOG.info("SSBTEK response status: af={}, csn={}, fk={}, skv={}, so={}, tns={}, miv={}",
+			status(responseData.getAF(), ArbetsformedlingenSvar::getData, ArbetsformedlingenSvar::getError),
+			status(responseData.getCSN(), CsnSvar::getData, CsnSvar::getError),
+			status(responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError),
+			status(responseData.getSKV(), SkatteverketSvar::getData, SkatteverketSvar::getError),
+			status(responseData.getSO(), AkassornasSamorganisationSvar::getData, AkassornasSamorganisationSvar::getError),
+			status(responseData.getTNS(), TransportstyrelsenSvar::getData, TransportstyrelsenSvar::getError),
+			status(responseData.getMIV(), MigrationsverketSvar::getData, MigrationsverketSvar::getError));
+	}
+
+	/**
+	 * Logs only kalla and felkod of an agency error: felmeddelande is free text from the agency and may hold personal data.
+	 */
+	private static <T> String status(final T agencyResponse, final Function<T, Object> data, final Function<T, ssbtek.Error> error) {
+		if (agencyResponse == null) {
+			return "MISSING";
 		}
+		final var agencyError = error.apply(agencyResponse);
+		if (agencyError != null) {
+			return "ERROR(%s/%s)".formatted(agencyError.getKalla(), sanitizeForLogging(agencyError.getFelkod()));
+		}
+		return data.apply(agencyResponse) == null ? "EMPTY" : "DATA";
 	}
 
 	private static Map<String, Map<String, Object>> mapResponse(final SammansattBastjanstSvarData responseData) {
 		final var result = new LinkedHashMap<String, Map<String, Object>>();
-		result.put(Constants.AGENCY_AF, ResponseMapper.mapAf(responseData.getAF()));
-		result.put(Constants.AGENCY_CSN, ResponseMapper.mapCsn(responseData.getCSN()));
-		result.put(Constants.AGENCY_FK, ResponseMapper.mapFk(responseData.getFK()));
-		result.put(Constants.AGENCY_SKV, ResponseMapper.mapSkv(responseData.getSKV()));
-		result.put(Constants.AGENCY_SO, ResponseMapper.mapSo(responseData.getSO()));
-		result.put(Constants.AGENCY_TNS, ResponseMapper.mapTns(responseData.getTNS()));
-		result.put(Constants.AGENCY_MIV, ResponseMapper.mapMiv(responseData.getMIV()));
+		result.put(Constants.AGENCY_AF, map(Constants.AGENCY_AF, () -> ResponseMapper.mapAf(responseData.getAF())));
+		result.put(Constants.AGENCY_CSN, map(Constants.AGENCY_CSN, () -> ResponseMapper.mapCsn(responseData.getCSN())));
+		result.put(Constants.AGENCY_FK, map(Constants.AGENCY_FK, () -> ResponseMapper.mapFk(responseData.getFK())));
+		result.put(Constants.AGENCY_SKV, map(Constants.AGENCY_SKV, () -> ResponseMapper.mapSkv(responseData.getSKV())));
+		result.put(Constants.AGENCY_SO, map(Constants.AGENCY_SO, () -> ResponseMapper.mapSo(responseData.getSO())));
+		result.put(Constants.AGENCY_TNS, map(Constants.AGENCY_TNS, () -> ResponseMapper.mapTns(responseData.getTNS())));
+		result.put(Constants.AGENCY_MIV, map(Constants.AGENCY_MIV, () -> ResponseMapper.mapMiv(responseData.getMIV())));
 		return result;
+	}
+
+	private static Map<String, Object> map(final String agency, final Supplier<Map<String, Object>> mapper) {
+		try {
+			return mapper.get();
+		} catch (final IllegalStateException exception) {
+			throw new IllegalStateException("Failed to map %s response: %s".formatted(agency, exception.getMessage()));
+		}
 	}
 
 	private static SammansattBastjanstFraga buildRequest(final String personalNumber, final LocalDate fromDate, final LocalDate toDate) {
 		return new SammansattBastjanstFraga()
 			.withGenerellaFrageparametrar(new GenerellaFrageparametrar()
-				.withKorrelationsid(UUID.randomUUID().toString())
+				.withKorrelationsid(RequestId.get())
 				.withFraganSkallInkluderasISvaret(false)
 				.withIngivare(new Ingivare()
 					.withOrganisationsnummer(ORGANISATION_NR)

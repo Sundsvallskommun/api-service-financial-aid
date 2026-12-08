@@ -9,7 +9,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import se.sundsvall.dept44.requestid.RequestId;
 import se.sundsvall.financialaid.Constants;
+import ssbtek.ArbetsformedlingenSvar;
+import ssbtek.CsnSvar;
+import ssbtek.CsnSvarsData;
+import ssbtek.FkSvarsData;
+import ssbtek.ForsakringskassanSvar;
+import ssbtek.KallaEnum;
 import ssbtek.SammansattBastjanstFraga;
 import ssbtek.SammansattBastjanstSvar;
 import ssbtek.SammansattBastjanstSvarData;
@@ -17,12 +26,15 @@ import ssbtek.SammansattBastjanstSvarData;
 import static java.time.Month.JANUARY;
 import static java.time.Month.JUNE;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({
+	MockitoExtension.class, OutputCaptureExtension.class
+})
 class SSBTEKIntegrationTest {
 
 	private static final String PERSONAL_NUMBER = "9001011234";
@@ -130,6 +142,60 @@ class SSBTEKIntegrationTest {
 			.map(request -> request.getGenerellaFrageparametrar().getArendeidentitet())
 			.toList();
 		assertThat(ids).doesNotHaveDuplicates();
+	}
+
+	@Test
+	void getFinancialAid_usesRequestIdAsKorrelationsid() {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+		RequestId.init("request-id-123");
+		try {
+			integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
+		} finally {
+			RequestId.reset();
+		}
+
+		assertThat(captureRequest().getGenerellaFrageparametrar().getKorrelationsid()).isEqualTo("request-id-123");
+	}
+
+	@Test
+	void getFinancialAid_logsPersonalNumberOnlyInRequestLine(final CapturedOutput output) {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
+
+		assertThat(output.getOut())
+			.contains("Received financial aid request: personalNumber=" + PERSONAL_NUMBER + ", fromDate=" + FROM_DATE + ", toDate=" + TO_DATE)
+			.containsOnlyOnce(PERSONAL_NUMBER);
+	}
+
+	@Test
+	void getFinancialAid_logsStatusPerAgencyWithoutErrorMessage(final CapturedOutput output) {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withAF(new ArbetsformedlingenSvar().withError(new ssbtek.Error()
+				.withKalla(KallaEnum.SSBT)
+				.withFelkod("TIMEOUT")
+				.withFelmeddelande("Timeout for " + PERSONAL_NUMBER)))
+			.withCSN(new CsnSvar().withData(new CsnSvarsData().withSvar("<svar><a>1</a></svar>".getBytes(StandardCharsets.UTF_8))))
+			.withFK(new ForsakringskassanSvar());
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
+
+		assertThat(output.getOut())
+			.contains("SSBTEK response status: af=ERROR(SSBT/TIMEOUT), csn=DATA, fk=EMPTY, skv=MISSING, so=MISSING, tns=MISSING, miv=MISSING")
+			.doesNotContain("Timeout for");
+	}
+
+	@Test
+	void getFinancialAid_onUnparsableAgencyResponse_namesAgencyInError() {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withFK(new ForsakringskassanSvar().withData(new FkSvarsData().withLefiJsonSvar("not json".getBytes(StandardCharsets.UTF_8))));
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		assertThatThrownBy(() -> integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageStartingWith("Failed to map fk response: Failed to parse FK JSON response")
+			.hasNoCause();
 	}
 
 	private SammansattBastjanstFraga captureRequest() {
