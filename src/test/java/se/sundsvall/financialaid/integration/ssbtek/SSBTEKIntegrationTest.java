@@ -212,14 +212,26 @@ class SSBTEKIntegrationTest {
 			.withFK(new ForsakringskassanSvar().withError(new ssbtek.Error()
 				.withKalla(KallaEnum.BT)
 				.withFelkod("403")
-				.withFelmeddelande("Forbidden\nINFO forged line")));
+				.withFelmeddelande("Forbidden\nINFO forged line\r\tend")));
 		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
 
 		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
 
-		assertThat(output.getOut())
-			.contains("fk=ERROR(BT/403: Forbidden")
-			.doesNotContain("\nINFO forged line");
+		assertThat(output.getOut()).contains("fk=ERROR(BT/403: Forbidden INFO forged line  end)");
+	}
+
+	@Test
+	void getFinancialAid_withSwedishLettersInErrorMessage_keepsThem(final CapturedOutput output) {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withAF(new ArbetsformedlingenSvar().withError(new ssbtek.Error()
+				.withKalla(KallaEnum.BT)
+				.withFelkod("303")
+				.withFelmeddelande("Angiven period är större än tolv månader, korrigera frågan och ställ om den.")));
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
+
+		assertThat(output.getOut()).contains("af=ERROR(BT/303: Angiven period är större än tolv månader, korrigera frågan och ställ om den.)");
 	}
 
 	@Test

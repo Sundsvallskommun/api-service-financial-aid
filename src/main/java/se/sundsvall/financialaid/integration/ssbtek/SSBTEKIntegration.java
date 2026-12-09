@@ -102,11 +102,19 @@ public class SSBTEKIntegration {
 		final var agencyError = error.apply(agencyResponse);
 		if (agencyError != null) {
 			final var felmeddelande = String.join("; ", agencyError.getFelmeddelande());
-			return "ERROR(%s/%s: %s)".formatted(agencyError.getKalla(), sanitizeForLogging(agencyError.getFelkod()), sanitizeForLogging(felmeddelande));
+			return "ERROR(%s/%s: %s)".formatted(agencyError.getKalla(), sanitizeForLogging(agencyError.getFelkod()), replaceControlCharacters(felmeddelande));
 		}
 		return Optional.ofNullable(data.apply(agencyResponse))
 			.map(present -> "DATA")
 			.orElse("EMPTY");
+	}
+
+	/**
+	 * Unlike sanitizeForLogging, which removes every character outside ASCII, keeps the Swedish letters of an agency's
+	 * message.
+	 */
+	private static String replaceControlCharacters(final String text) {
+		return text.replaceAll("\\p{Cntrl}", " ");
 	}
 
 	private static Map<String, Map<String, Object>> mapResponse(final SammansattBastjanstSvarData responseData) {
