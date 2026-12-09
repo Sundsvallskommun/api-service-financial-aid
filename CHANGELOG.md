@@ -4,7 +4,7 @@ Every change to the service, newest date first. One short line per change.
 
 ## 2026-12-09
 
-- Log the stack trace of an SSBTEK transport failure on a logger of its own that can be turned off.
+- Log the stack trace of an SSBTEK transport failure, unless integration.ssbtek.log-transport-failure-stack-trace is false.
 - Answer an SSBTEK SOAP fault with 502 and keep its fault string out of the log and the response.
 
 ## 2026-12-08

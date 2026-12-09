@@ -25,7 +25,7 @@ No request or response content is logged, incoming or outgoing:
   them, since turning one on by mistake would undo this decision.
 
 What the service does log instead is in [0002](0002-personal-number-on-one-log-line.md),
-[0003](0003-log-outcome-codes-not-free-text.md) and [0005](0005-transport-failure-stack-trace-on-own-logger.md).
+[0003](0003-log-outcome-codes-not-free-text.md) and [0005](0005-transport-failure-stack-trace-behind-a-property.md).
 
 ## Consequences
 

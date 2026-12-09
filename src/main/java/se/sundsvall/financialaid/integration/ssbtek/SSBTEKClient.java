@@ -17,6 +17,7 @@ import org.springframework.ws.client.core.WebServiceTemplate;
 import org.springframework.ws.soap.client.SoapFaultClientException;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
+import se.sundsvall.financialaid.integration.ssbtek.configuration.SSBTEKProperties;
 import ssbtek.BastjanstInformationFault;
 import ssbtek.ObjectFactory;
 import ssbtek.SammansattBastjanstFraga;
@@ -32,14 +33,16 @@ public class SSBTEKClient {
 
 	static final String SANITIZED_DETAIL = "Communication failure with SSBTEK";
 	private static final Logger LOG = LoggerFactory.getLogger(SSBTEKClient.class);
-	private static final Logger STACK_TRACE_LOG = LoggerFactory.getLogger(SSBTEKClient.class.getName() + ".stacktrace");
+	private static final String TRANSPORT_FAILURE_MESSAGE = "SSBTEK transport failure: {}: {}, durationMs={}";
 	private static final ObjectFactory OBJECT_FACTORY = new ObjectFactory();
 	private static final QName SSBTEK_FAULT = new QName("http://schema.forsakringskassan.se/integration/ssbt/10", "hamtaBastjanstInformationFault");
 
 	private final WebServiceTemplate template;
+	private final boolean logTransportFailureStackTrace;
 
-	public SSBTEKClient(@Qualifier("ssbtekWebServiceTemplate") final WebServiceTemplate template) {
+	public SSBTEKClient(@Qualifier("ssbtekWebServiceTemplate") final WebServiceTemplate template, final SSBTEKProperties properties) {
 		this.template = template;
+		this.logTransportFailureStackTrace = properties.logTransportFailureStackTrace();
 	}
 
 	@CircuitBreaker(name = CLIENT_ID)
@@ -59,10 +62,16 @@ public class SSBTEKClient {
 			// is: report it as 502 and keep the raw message out of the response, which would otherwise expose SSBTEK
 			// connection internals.
 			final var cause = NestedExceptionUtils.getMostSpecificCause(exception);
-			LOG.warn("SSBTEK transport failure: {}: {}, durationMs={}", cause.getClass().getName(), sanitizeForLogging(cause.getMessage()), measureMillisecondsSince(start));
-			// A reset during the TLS handshake and one after the request was sent throw the same exception; only the stack
-			// trace tells them apart. It holds no request content.
-			STACK_TRACE_LOG.warn("SSBTEK transport failure stack trace", exception);
+			final var causeClass = cause.getClass().getName();
+			final var causeMessage = sanitizeForLogging(cause.getMessage());
+			final var durationMs = measureMillisecondsSince(start);
+			if (logTransportFailureStackTrace) {
+				// A reset during the TLS handshake and one after the request was sent throw the same exception; only the
+				// stack trace tells them apart. It holds no request content.
+				LOG.warn(TRANSPORT_FAILURE_MESSAGE, causeClass, causeMessage, durationMs, exception);
+			} else {
+				LOG.warn(TRANSPORT_FAILURE_MESSAGE, causeClass, causeMessage, durationMs);
+			}
 			throw createUpstreamProblem();
 		}
 	}

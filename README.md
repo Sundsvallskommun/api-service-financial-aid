@@ -65,19 +65,16 @@ Configuration is crucial for the application to run successfully. Ensure all nec
 
 ### Key Configuration Parameters
 
-|                 Property                 |    Environment variable    |    Default     |                           Meaning                            |
-|------------------------------------------|----------------------------|----------------|--------------------------------------------------------------|
-| `integration.ssbtek.url`                 | `SSBTEK_URL`               | none, required | SSBTEK endpoint URL                                          |
-| `integration.ssbtek.connect-timeout`     |                            | `5`            | Connect timeout to SSBTEK, in seconds                        |
-| `integration.ssbtek.read-timeout`        |                            | `30`           | Read timeout for the SSBTEK response, in seconds             |
-| `integration.ssbtek.key-store-as-base64` | `SSBTEK_KEYSTORE_BASE64`   | none, required | Base64-encoded keystore with the client certificate for mTLS |
-| `integration.ssbtek.key-store-password`  | `SSBTEK_KEYSTORE_PASSWORD` | none, required | Password for the keystore                                    |
+|                        Property                        |    Environment variable    |    Default     |                                                Meaning                                                |
+|--------------------------------------------------------|----------------------------|----------------|-------------------------------------------------------------------------------------------------------|
+| `integration.ssbtek.url`                               | `SSBTEK_URL`               | none, required | SSBTEK endpoint URL                                                                                   |
+| `integration.ssbtek.connect-timeout`                   |                            | `5`            | Connect timeout to SSBTEK, in seconds                                                                 |
+| `integration.ssbtek.read-timeout`                      |                            | `30`           | Read timeout for the SSBTEK response, in seconds                                                      |
+| `integration.ssbtek.key-store-as-base64`               | `SSBTEK_KEYSTORE_BASE64`   | none, required | Base64-encoded keystore with the client certificate for mTLS                                          |
+| `integration.ssbtek.key-store-password`                | `SSBTEK_KEYSTORE_PASSWORD` | none, required | Password for the keystore                                                                             |
+| `integration.ssbtek.log-transport-failure-stack-trace` |                            | `true`         | Log the stack trace with an SSBTEK transport failure. Set to `false` to log only the one-line summary |
 
 The service does not start if a required property is blank.
-
-|                                       Property                                       |      Default      |                                                   Meaning                                                   |
-|--------------------------------------------------------------------------------------|-------------------|-------------------------------------------------------------------------------------------------------------|
-| `logging.level.se.sundsvall.financialaid.integration.ssbtek.SSBTEKClient.stacktrace` | inherited, `INFO` | Stack trace of an SSBTEK transport failure, logged at `WARN`. Set to `OFF` to log only the one-line summary |
 
 ### Additional Notes
 

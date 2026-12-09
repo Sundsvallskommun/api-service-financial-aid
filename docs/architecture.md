@@ -77,9 +77,8 @@ The responses hold sensitive personal data, so logging is limited on purpose:
   duration. The agency's `felmeddelande` is never logged, since it is free text that may hold personal data.
 - A SOAP fault logs the fault code, `felkod`, the names of the detail elements and the duration. The fault string and
   the detail text are never logged.
-- A transport failure logs the innermost cause's class and message and the duration. The logger
-  `se.sundsvall.financialaid.integration.ssbtek.SSBTEKClient.stacktrace` then logs the stack trace, which shows the
-  phase that failed: a reset during the TLS handshake and one while waiting for the response throw the same
+- A transport failure logs the innermost cause's class and message and the duration. The same line carries the stack
+  trace, which shows the phase that failed: a reset during the TLS handshake and one while waiting for the response throw the same
   `SocketException`, but the frames differ (`SSLSocketImpl.startHandshake` against
   `DefaultBHttpClientConnection.receiveResponseHeader`). It holds no request content and can be turned off, see the
   root [README](../README.md#configuration).

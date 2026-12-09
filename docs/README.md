@@ -3,16 +3,16 @@
 Getting started and configuration are in the [root README](../README.md). Changes are listed in the
 [changelog](../CHANGELOG.md).
 
-|                                                       Document                                                       |                                  Covers                                  |
-|----------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
-| [AGENTS.md](AGENTS.md)                                                                                               | Rules for writing and changing the documentation                         |
-| [architecture.md](architecture.md)                                                                                   | Components, endpoints, cross-cutting rules                               |
-| [ssbtek.md](ssbtek.md)                                                                                               | The SSBTEK integration: the call, mTLS, response mapping                 |
-| [adr/0001-no-request-or-response-content-in-logs.md](adr/0001-no-request-or-response-content-in-logs.md)             | Why no request or response content is logged                             |
-| [adr/0002-personal-number-on-one-log-line.md](adr/0002-personal-number-on-one-log-line.md)                           | Why the personal number is logged on one line                            |
-| [adr/0003-log-outcome-codes-not-free-text.md](adr/0003-log-outcome-codes-not-free-text.md)                           | What is logged about SSBTEK's answer, and what is not                    |
-| [adr/0004-request-id-as-korrelationsid.md](adr/0004-request-id-as-korrelationsid.md)                                 | Why the request id is sent as korrelationsid                             |
-| [adr/0005-transport-failure-stack-trace-on-own-logger.md](adr/0005-transport-failure-stack-trace-on-own-logger.md)   | Why transport failures log a stack trace, and how to turn it off         |
-| [adr/0006-upstream-failures-as-502-with-a-fixed-detail.md](adr/0006-upstream-failures-as-502-with-a-fixed-detail.md) | Why upstream failures are 502, and why dept44's fault interceptor is off |
+|                                                          Document                                                          |                                    Covers                                    |
+|----------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
+| [AGENTS.md](AGENTS.md)                                                                                                     | Rules for writing and changing the documentation                             |
+| [architecture.md](architecture.md)                                                                                         | Components, endpoints, cross-cutting rules                                   |
+| [ssbtek.md](ssbtek.md)                                                                                                     | The SSBTEK integration: the call, mTLS, response mapping                     |
+| [adr/0001-no-request-or-response-content-in-logs.md](adr/0001-no-request-or-response-content-in-logs.md)                   | Why no request or response content is logged                                 |
+| [adr/0002-personal-number-on-one-log-line.md](adr/0002-personal-number-on-one-log-line.md)                                 | Why the personal number is logged on one line                                |
+| [adr/0003-log-outcome-codes-not-free-text.md](adr/0003-log-outcome-codes-not-free-text.md)                                 | What is logged about SSBTEK's answer, and what is not                        |
+| [adr/0004-request-id-as-korrelationsid.md](adr/0004-request-id-as-korrelationsid.md)                                       | Why the request id is sent as korrelationsid                                 |
+| [adr/0005-transport-failure-stack-trace-behind-a-property.md](adr/0005-transport-failure-stack-trace-behind-a-property.md) | Why transport failures log a stack trace, and the property that turns it off |
+| [adr/0006-upstream-failures-as-502-with-a-fixed-detail.md](adr/0006-upstream-failures-as-502-with-a-fixed-detail.md)       | Why upstream failures are 502, and why dept44's fault interceptor is off     |
 
 Ownership, environments and contacts: Confluence. TODO: link to the service page.

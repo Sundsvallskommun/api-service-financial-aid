@@ -20,7 +20,7 @@ the fault.
 ## Decision
 
 - Every upstream failure becomes a 502 with the detail `Communication failure with SSBTEK`. The cause is in the log
-  only ([0003](0003-log-outcome-codes-not-free-text.md), [0005](0005-transport-failure-stack-trace-on-own-logger.md)).
+  only ([0003](0003-log-outcome-codes-not-free-text.md), [0005](0005-transport-failure-stack-trace-behind-a-property.md)).
 - `SSBTEKConfiguration` gives the template a pass-through interceptor, so that dept44 does not add its default and the
   faults reach `SSBTEKClient`.
 

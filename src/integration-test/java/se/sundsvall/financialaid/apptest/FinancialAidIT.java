@@ -157,7 +157,7 @@ class FinancialAidIT extends AbstractAppTest {
 			.sendRequestAndVerifyResponse();
 
 		assertThat(output.getOut())
-			.containsPattern("SSBTEK transport failure: " + expectedSummaryPattern)
-			.contains("SSBTEK transport failure stack trace");
+			.containsPattern("SSBTEK transport failure: " + expectedSummaryPattern + ".*\\R"
+				+ "org.springframework.ws.client.WebServiceIOException");
 	}
 }

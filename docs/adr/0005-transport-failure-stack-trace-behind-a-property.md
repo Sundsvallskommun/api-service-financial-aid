@@ -1,4 +1,4 @@
-# 0005 Transport failure stack trace on a logger of its own
+# 0005 Transport failure stack trace behind a property
 
 ## Status
 
@@ -15,15 +15,14 @@ a reset during the handshake and one while waiting for the answer throw the same
 wrapping exception. Only the stack trace differs: `SSLSocketImpl.startHandshake` in the first case,
 `DefaultBHttpClientConnection.receiveResponseHeader` in the second.
 
-A stack trace is long, and it should be possible to turn it off once the cause is known.
+A stack trace is long, and it should be possible to turn it off once the cause is known. A second logger with a level
+of its own would do that, but a class should have one logger, and Sonar flags a second one.
 
 ## Decision
 
-- `SSBTEKClient` logs one summary line per transport failure: the innermost cause's class and message, and the
-  duration.
-- It then logs the stack trace on the logger `se.sundsvall.financialaid.integration.ssbtek.SSBTEKClient.stacktrace`.
-  The logger is on by default and is turned off with
-  `logging.level.se.sundsvall.financialaid.integration.ssbtek.SSBTEKClient.stacktrace: OFF`.
+- `SSBTEKClient` logs one line per transport failure: the innermost cause's class and message, and the duration.
+- While `integration.ssbtek.log-transport-failure-stack-trace` is `true`, the default, the same line carries the
+  exception, so the stack trace follows it. Set to `false`, the line stands alone.
 - The stack trace holds exception classes, messages and frames from the transport layer, and no request content.
 
 ## Consequences
