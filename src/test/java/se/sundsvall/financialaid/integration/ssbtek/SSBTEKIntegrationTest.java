@@ -190,12 +190,12 @@ class SSBTEKIntegrationTest {
 	}
 
 	@Test
-	void getFinancialAid_logsStatusPerAgencyWithoutErrorMessage(final CapturedOutput output) {
+	void getFinancialAid_logsStatusPerAgencyWithErrorMessage(final CapturedOutput output) {
 		final var responseData = new SammansattBastjanstSvarData()
 			.withAF(new ArbetsformedlingenSvar().withError(new ssbtek.Error()
 				.withKalla(KallaEnum.SSBT)
 				.withFelkod("TIMEOUT")
-				.withFelmeddelande("Timeout for " + PERSONAL_NUMBER)))
+				.withFelmeddelande("Timeout in AF", "Try again later")))
 			.withCSN(new CsnSvar().withData(new CsnSvarsData().withSvar("<svar><a>1</a></svar>".getBytes(StandardCharsets.UTF_8))))
 			.withFK(new ForsakringskassanSvar());
 		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
@@ -203,8 +203,23 @@ class SSBTEKIntegrationTest {
 		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
 
 		assertThat(output.getOut())
-			.containsPattern("SSBTEK response status: af=ERROR\\(SSBT/TIMEOUT\\), csn=DATA, fk=EMPTY, skv=MISSING, so=MISSING, tns=MISSING, miv=MISSING, durationMs=\\d+")
-			.doesNotContain("Timeout for");
+			.containsPattern("SSBTEK response status: af=ERROR\\(SSBT/TIMEOUT: Timeout in AF; Try again later\\), csn=DATA, fk=EMPTY, skv=MISSING, so=MISSING, tns=MISSING, miv=MISSING, durationMs=\\d+");
+	}
+
+	@Test
+	void getFinancialAid_withLineBreakInErrorMessage_logsItOnOneLine(final CapturedOutput output) {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withFK(new ForsakringskassanSvar().withError(new ssbtek.Error()
+				.withKalla(KallaEnum.BT)
+				.withFelkod("403")
+				.withFelmeddelande("Forbidden\nINFO forged line")));
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
+
+		assertThat(output.getOut())
+			.contains("fk=ERROR(BT/403: Forbidden")
+			.doesNotContain("\nINFO forged line");
 	}
 
 	@Test

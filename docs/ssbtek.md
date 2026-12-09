@@ -62,7 +62,7 @@ required. TODO: which certificate authority issues the certificate and who order
 - The connect timeout is 5 seconds and the read timeout 30 seconds (`integration.ssbtek.connect-timeout` and
   `read-timeout` in `application.yml`). TODO: how long SSBTEK waits for a slow agency before it answers without it.
 - An agency failing does not fail the call. Its error comes back in the agency's `error` element with `kalla` (`SSBT`
-  or `BT`), `felkod` and `felmeddelande`. The service logs `kalla` and `felkod` and returns an empty object for that
+  or `BT`), `felkod` and `felmeddelande`. The service logs all three and returns an empty object for that
   agency.
 - A SOAP fault can come from SSBTEK itself, with a `hamtaBastjanstInformationFault` detail holding `felkod`, or from a
   layer in front of it at Försäkringskassan, such as `FK.Emot.ErrorResponse`. The log names the detail element, which

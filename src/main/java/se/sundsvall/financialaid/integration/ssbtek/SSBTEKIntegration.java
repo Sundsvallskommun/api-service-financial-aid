@@ -95,16 +95,14 @@ public class SSBTEKIntegration {
 			durationMs);
 	}
 
-	/**
-	 * Logs only kalla and felkod of an agency error: felmeddelande is free text from the agency and may hold personal data.
-	 */
 	private static <T> String describeAgencyOutcome(final T agencyResponse, final Function<T, Object> data, final Function<T, ssbtek.Error> error) {
 		if (agencyResponse == null) {
 			return "MISSING";
 		}
 		final var agencyError = error.apply(agencyResponse);
 		if (agencyError != null) {
-			return "ERROR(%s/%s)".formatted(agencyError.getKalla(), sanitizeForLogging(agencyError.getFelkod()));
+			final var felmeddelande = String.join("; ", agencyError.getFelmeddelande());
+			return "ERROR(%s/%s: %s)".formatted(agencyError.getKalla(), sanitizeForLogging(agencyError.getFelkod()), sanitizeForLogging(felmeddelande));
 		}
 		return Optional.ofNullable(data.apply(agencyResponse))
 			.map(present -> "DATA")
