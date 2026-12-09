@@ -68,4 +68,16 @@ required. TODO: which certificate authority issues the certificate and who order
   layer in front of it at Försäkringskassan, such as `FK.Emot.ErrorResponse`. The log names the detail element, which
   tells them apart.
 - TODO: which source addresses Försäkringskassan lets through, per environment.
+- To see how far a failing call gets, set these loggers to `DEBUG` for a while. Neither logs headers or bodies:
+  - `org.apache.hc.client5.http.impl.io.DefaultHttpClientConnectionOperator` logs the local and remote address, the
+    connect timeout, and "upgrading to TLS" and "upgraded to TLS". On its own it shows whether the connection and the
+    TLS handshake completed.
+  - `org.apache.hc.client5.http.ssl.AbstractClientTlsStrategy` adds the negotiated protocol and cipher and the
+    server's certificate.
+
+  Never set these to `DEBUG` or `TRACE`:
+  - `org.apache.hc.client5.http.wire` and the parent `org.apache.hc.client5.http`: they log the body, personal numbers
+  included.
+  - `org.apache.hc.client5.http.headers`: it logs the headers.
+  - `org.springframework.ws.client.MessageTracing`: it logs the whole SOAP message.
 

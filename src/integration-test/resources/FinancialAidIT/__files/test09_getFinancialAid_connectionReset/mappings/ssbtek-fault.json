@@ -1,0 +1,9 @@
+{
+	"request": {
+		"url": "/ssbtek",
+		"method": "POST"
+	},
+	"response": {
+		"fault": "CONNECTION_RESET_BY_PEER"
+	}
+}

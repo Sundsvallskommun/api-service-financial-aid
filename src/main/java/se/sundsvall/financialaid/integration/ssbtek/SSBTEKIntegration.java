@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -77,27 +78,27 @@ public class SSBTEKIntegration {
 		final var start = System.nanoTime();
 		final var response = client.getBaseServiceInformation(buildRequest(personalNumber, fromDate, toDate));
 		final var responseData = response.getSvarsdata();
-		logResponseStatus(responseData, SSBTEKClient.elapsedMs(start));
+		logAgencyOutcomes(responseData, SSBTEKClient.measureMillisecondsSince(start));
 
 		return mapResponse(responseData);
 	}
 
-	private static void logResponseStatus(final SammansattBastjanstSvarData responseData, final long durationMs) {
+	private static void logAgencyOutcomes(final SammansattBastjanstSvarData responseData, final long durationMs) {
 		LOG.info("SSBTEK response status: af={}, csn={}, fk={}, skv={}, so={}, tns={}, miv={}, durationMs={}",
-			status(responseData.getAF(), ArbetsformedlingenSvar::getData, ArbetsformedlingenSvar::getError),
-			status(responseData.getCSN(), CsnSvar::getData, CsnSvar::getError),
-			status(responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError),
-			status(responseData.getSKV(), SkatteverketSvar::getData, SkatteverketSvar::getError),
-			status(responseData.getSO(), AkassornasSamorganisationSvar::getData, AkassornasSamorganisationSvar::getError),
-			status(responseData.getTNS(), TransportstyrelsenSvar::getData, TransportstyrelsenSvar::getError),
-			status(responseData.getMIV(), MigrationsverketSvar::getData, MigrationsverketSvar::getError),
+			describeAgencyOutcome(responseData.getAF(), ArbetsformedlingenSvar::getData, ArbetsformedlingenSvar::getError),
+			describeAgencyOutcome(responseData.getCSN(), CsnSvar::getData, CsnSvar::getError),
+			describeAgencyOutcome(responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError),
+			describeAgencyOutcome(responseData.getSKV(), SkatteverketSvar::getData, SkatteverketSvar::getError),
+			describeAgencyOutcome(responseData.getSO(), AkassornasSamorganisationSvar::getData, AkassornasSamorganisationSvar::getError),
+			describeAgencyOutcome(responseData.getTNS(), TransportstyrelsenSvar::getData, TransportstyrelsenSvar::getError),
+			describeAgencyOutcome(responseData.getMIV(), MigrationsverketSvar::getData, MigrationsverketSvar::getError),
 			durationMs);
 	}
 
 	/**
 	 * Logs only kalla and felkod of an agency error: felmeddelande is free text from the agency and may hold personal data.
 	 */
-	private static <T> String status(final T agencyResponse, final Function<T, Object> data, final Function<T, ssbtek.Error> error) {
+	private static <T> String describeAgencyOutcome(final T agencyResponse, final Function<T, Object> data, final Function<T, ssbtek.Error> error) {
 		if (agencyResponse == null) {
 			return "MISSING";
 		}
@@ -105,22 +106,24 @@ public class SSBTEKIntegration {
 		if (agencyError != null) {
 			return "ERROR(%s/%s)".formatted(agencyError.getKalla(), sanitizeForLogging(agencyError.getFelkod()));
 		}
-		return data.apply(agencyResponse) == null ? "EMPTY" : "DATA";
+		return Optional.ofNullable(data.apply(agencyResponse))
+			.map(present -> "DATA")
+			.orElse("EMPTY");
 	}
 
 	private static Map<String, Map<String, Object>> mapResponse(final SammansattBastjanstSvarData responseData) {
 		final var result = new LinkedHashMap<String, Map<String, Object>>();
-		result.put(Constants.AGENCY_AF, map(Constants.AGENCY_AF, () -> ResponseMapper.mapAf(responseData.getAF())));
-		result.put(Constants.AGENCY_CSN, map(Constants.AGENCY_CSN, () -> ResponseMapper.mapCsn(responseData.getCSN())));
-		result.put(Constants.AGENCY_FK, map(Constants.AGENCY_FK, () -> ResponseMapper.mapFk(responseData.getFK())));
-		result.put(Constants.AGENCY_SKV, map(Constants.AGENCY_SKV, () -> ResponseMapper.mapSkv(responseData.getSKV())));
-		result.put(Constants.AGENCY_SO, map(Constants.AGENCY_SO, () -> ResponseMapper.mapSo(responseData.getSO())));
-		result.put(Constants.AGENCY_TNS, map(Constants.AGENCY_TNS, () -> ResponseMapper.mapTns(responseData.getTNS())));
-		result.put(Constants.AGENCY_MIV, map(Constants.AGENCY_MIV, () -> ResponseMapper.mapMiv(responseData.getMIV())));
+		result.put(Constants.AGENCY_AF, mapAgencyResponse(Constants.AGENCY_AF, () -> ResponseMapper.mapAf(responseData.getAF())));
+		result.put(Constants.AGENCY_CSN, mapAgencyResponse(Constants.AGENCY_CSN, () -> ResponseMapper.mapCsn(responseData.getCSN())));
+		result.put(Constants.AGENCY_FK, mapAgencyResponse(Constants.AGENCY_FK, () -> ResponseMapper.mapFk(responseData.getFK())));
+		result.put(Constants.AGENCY_SKV, mapAgencyResponse(Constants.AGENCY_SKV, () -> ResponseMapper.mapSkv(responseData.getSKV())));
+		result.put(Constants.AGENCY_SO, mapAgencyResponse(Constants.AGENCY_SO, () -> ResponseMapper.mapSo(responseData.getSO())));
+		result.put(Constants.AGENCY_TNS, mapAgencyResponse(Constants.AGENCY_TNS, () -> ResponseMapper.mapTns(responseData.getTNS())));
+		result.put(Constants.AGENCY_MIV, mapAgencyResponse(Constants.AGENCY_MIV, () -> ResponseMapper.mapMiv(responseData.getMIV())));
 		return result;
 	}
 
-	private static Map<String, Object> map(final String agency, final Supplier<Map<String, Object>> mapper) {
+	private static Map<String, Object> mapAgencyResponse(final String agency, final Supplier<Map<String, Object>> mapper) {
 		try {
 			return mapper.get();
 		} catch (final IllegalStateException exception) {

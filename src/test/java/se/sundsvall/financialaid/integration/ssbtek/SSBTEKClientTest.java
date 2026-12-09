@@ -1,12 +1,13 @@
 package se.sundsvall.financialaid.integration.ssbtek;
 
 import jakarta.xml.bind.JAXBElement;
+import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.util.Locale;
 import javax.xml.namespace.QName;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -21,6 +22,7 @@ import org.springframework.ws.soap.SoapMessage;
 import org.springframework.ws.soap.client.SoapFaultClientException;
 import org.springframework.ws.soap.saaj.SaajSoapMessageFactory;
 import se.sundsvall.dept44.problem.ThrowableProblem;
+import se.sundsvall.financialaid.integration.ssbtek.configuration.SSBTEKProperties;
 import ssbtek.BastjanstInformationFault;
 import ssbtek.ObjectFactory;
 import ssbtek.SammansattBastjanstFraga;
@@ -44,8 +46,16 @@ class SSBTEKClientTest {
 	@Mock
 	private WebServiceTemplate template;
 
-	@InjectMocks
 	private SSBTEKClient client;
+
+	@BeforeEach
+	void createClient() {
+		client = new SSBTEKClient(template, createProperties(true));
+	}
+
+	private static SSBTEKProperties createProperties(final boolean logTransportFailureStackTrace) {
+		return new SSBTEKProperties("http://localhost/ssbtek", 5, 30, "keystore", "password", logTransportFailureStackTrace);
+	}
 
 	@Test
 	void getBaseServiceInformation_withJaxbElementResponse_returnsUnwrappedValue() {
@@ -169,5 +179,33 @@ class SSBTEKClientTest {
 			.hasMessageContaining(SSBTEKClient.SANITIZED_DETAIL)
 			.hasMessageNotContaining("Read timed out");
 		assertThat(output.getOut()).contains("SSBTEK transport failure: java.net.SocketTimeoutException: Read timed out, durationMs=");
+	}
+
+	@Test
+	void getBaseServiceInformation_onTransportFailure_logsStackTrace(final CapturedOutput output) {
+		when(template.marshalSendAndReceive(any(Object.class)))
+			.thenThrow(new WebServiceIOException("I/O error: Connection reset", new SocketException("Connection reset")));
+
+		assertThatThrownBy(() -> client.getBaseServiceInformation(new SammansattBastjanstFraga()))
+			.isInstanceOf(ThrowableProblem.class);
+		assertThat(output.getOut())
+			.containsPattern("SSBTEK transport failure: java.net.SocketException: Connection reset, durationMs=\\d+\\R"
+				+ "org.springframework.ws.client.WebServiceIOException: I/O error: Connection reset")
+			.contains("Caused by: java.net.SocketException: Connection reset")
+			.contains("at se.sundsvall.financialaid.integration.ssbtek.SSBTEKClientTest");
+	}
+
+	@Test
+	void getBaseServiceInformation_onTransportFailureWithStackTraceOff_logsSummaryOnly(final CapturedOutput output) {
+		final var clientWithoutStackTrace = new SSBTEKClient(template, createProperties(false));
+		when(template.marshalSendAndReceive(any(Object.class)))
+			.thenThrow(new WebServiceIOException("I/O error: Connection reset", new SocketException("Connection reset")));
+
+		assertThatThrownBy(() -> clientWithoutStackTrace.getBaseServiceInformation(new SammansattBastjanstFraga()))
+			.isInstanceOf(ThrowableProblem.class);
+		assertThat(output.getOut())
+			.contains("SSBTEK transport failure: java.net.SocketException: Connection reset, durationMs=")
+			.doesNotContain("Caused by:")
+			.doesNotContain("at se.sundsvall.financialaid.integration.ssbtek.SSBTEKClientTest");
 	}
 }
