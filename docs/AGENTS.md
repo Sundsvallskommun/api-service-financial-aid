@@ -44,4 +44,4 @@ Each fact has one home. The documentation links to the others instead of restati
 ## Decision records
 
 Write one when a choice is not obvious from the code and someone could reasonably undo it. Sections: **Status**
-(proposed, accepted, superseded by NNNN), **Context**, **Decision**, **Consequences**. Half a page is enough.
+(proposed, accepted, amended by NNNN, superseded by NNNN), **Context**, **Decision**, **Consequences**. Half a page is enough.

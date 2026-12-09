@@ -1,7 +1,9 @@
 package se.sundsvall.financialaid.integration.ssbtek;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +27,7 @@ import ssbtek.SammansattBastjanstSvar;
 import ssbtek.SammansattBastjanstSvarData;
 
 import static java.time.Month.JANUARY;
+import static java.time.Month.JULY;
 import static java.time.Month.JUNE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -43,6 +46,8 @@ class SSBTEKIntegrationTest {
 	private static final String PERSONAL_NUMBER = "9001011234";
 	private static final LocalDate FROM_DATE = LocalDate.of(2025, JANUARY, 1);
 	private static final LocalDate TO_DATE = LocalDate.of(2025, JUNE, 30);
+	private static final LocalDate TODAY = LocalDate.of(2025, JULY, 15);
+	private static final ZoneId STOCKHOLM = ZoneId.of("Europe/Stockholm");
 
 	@Mock
 	private SSBTEKClient client;
@@ -51,7 +56,134 @@ class SSBTEKIntegrationTest {
 
 	@BeforeEach
 	void setUp() {
-		integration = new SSBTEKIntegration(client);
+		integration = new SSBTEKIntegration(client, Clock.fixed(TODAY.atStartOfDay(STOCKHOLM).toInstant(), STOCKHOLM));
+	}
+
+	@Test
+	void getFinancialAid_withToDateInTheFuture_throwsBadRequestWithoutCallingSsbtek() {
+		assertThatThrownBy(() -> integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TODAY.plusDays(1)))
+			.isInstanceOf(ThrowableProblem.class)
+			.hasMessageContaining("toDate must not be in the future")
+			.satisfies(thrown -> assertThat(((ThrowableProblem) thrown).getStatus().value()).isEqualTo(BAD_REQUEST.value()));
+		verifyNoInteractions(client);
+	}
+
+	@Test
+	void getFinancialAid_withToDateToday_callsSsbtek() {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TODAY);
+
+		verify(client).getBaseServiceInformation(any());
+	}
+
+	@Test
+	void getFinancialAid_withFromDateMoreThan24MonthsBack_throwsBadRequestWithoutCallingSsbtek() {
+		assertThatThrownBy(() -> integration.getFinancialAid(PERSONAL_NUMBER, TODAY.minusMonths(24), TO_DATE))
+			.isInstanceOf(ThrowableProblem.class)
+			.hasMessageContaining("fromDate must not be more than 24 months back")
+			.satisfies(thrown -> assertThat(((ThrowableProblem) thrown).getStatus().value()).isEqualTo(BAD_REQUEST.value()));
+		verifyNoInteractions(client);
+	}
+
+	@Test
+	void getFinancialAid_withExactly24MonthsEndingToday_sendsWholePeriodInGeneralParameters() {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		integration.getFinancialAid(PERSONAL_NUMBER, TODAY.minusMonths(24).plusDays(1), TODAY);
+
+		final var tidsperiod = captureRequest().getGenerellaFrageparametrar().getTidsperiod();
+		assertThat(tidsperiod.getFromDatum()).hasToString("2023-07-16");
+		assertThat(tidsperiod.getTomDatum()).hasToString("2025-07-15");
+	}
+
+	@Test
+	void getFinancialAid_withToDateAtEndOfFebruary_asksAfFromTheLeapDay() {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		integration.getFinancialAid(PERSONAL_NUMBER, LocalDate.of(2023, 8, 1), LocalDate.of(2025, 2, 28));
+
+		// Twelve calendar months counted inclusively hold 366 days when they span 29 February
+		final var af = captureRequest().getSpecifikaFrageparametrar().getAF();
+		assertThat(af.getTidsperiod().getFromDatum()).hasToString("2024-02-29");
+		assertThat(af.getTidsperiod().getTomDatum()).hasToString("2025-02-28");
+	}
+
+	@Test
+	void getFinancialAid_withPeriodLongerThan12Months_asksAfForTheLast12Months() {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		integration.getFinancialAid(PERSONAL_NUMBER, TODAY.minusMonths(24).plusDays(1), LocalDate.of(2025, JUNE, 30));
+
+		final var af = captureRequest().getSpecifikaFrageparametrar().getAF();
+		assertThat(af.isInkludera()).isTrue();
+		assertThat(af.getTidsperiod().getFromDatum()).hasToString("2024-07-01");
+		assertThat(af.getTidsperiod().getTomDatum()).hasToString("2025-06-30");
+	}
+
+	@Test
+	void getFinancialAid_withPeriodWithin12Months_asksAfForTheWholePeriod() {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
+
+		final var af = captureRequest().getSpecifikaFrageparametrar().getAF();
+		assertThat(af.getTidsperiod().getFromDatum()).hasToString(FROM_DATE.toString());
+		assertThat(af.getTidsperiod().getTomDatum()).hasToString(TO_DATE.toString());
+	}
+
+	@Test
+	void getFinancialAid_withPeriodStartingMoreThan2MonthsBack_asksCsnFrom2MonthsBack() {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
+
+		final var csn = captureRequest().getSpecifikaFrageparametrar().getCSN();
+		assertThat(csn.isInkludera()).isTrue();
+		assertThat(csn.getTidsperiod().getFromDatum()).hasToString("2025-05-15");
+		assertThat(csn.getTidsperiod().getTomDatum()).hasToString(TO_DATE.toString());
+	}
+
+	@Test
+	void getFinancialAid_withPeriodWithin2Months_asksCsnForTheWholePeriod() {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		integration.getFinancialAid(PERSONAL_NUMBER, LocalDate.of(2025, JUNE, 1), TO_DATE);
+
+		final var csn = captureRequest().getSpecifikaFrageparametrar().getCSN();
+		assertThat(csn.getTidsperiod().getFromDatum()).hasToString("2025-06-01");
+	}
+
+	@Test
+	void getFinancialAid_withPeriodEndingMoreThan2MonthsBack_doesNotAskCsn() {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TODAY.minusMonths(2).minusDays(1));
+
+		final var csn = captureRequest().getSpecifikaFrageparametrar().getCSN();
+		assertThat(csn.isInkludera()).isFalse();
+		assertThat(csn.getTidsperiod()).isNull();
+	}
+
+	@Test
+	void getFinancialAid_withPeriodEndingExactly2MonthsBack_asksCsnForThatDay() {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TODAY.minusMonths(2));
+
+		final var csn = captureRequest().getSpecifikaFrageparametrar().getCSN();
+		assertThat(csn.isInkludera()).isTrue();
+		assertThat(csn.getTidsperiod().getFromDatum()).hasToString("2025-05-15");
+		assertThat(csn.getTidsperiod().getTomDatum()).hasToString("2025-05-15");
+	}
+
+	@Test
+	void getFinancialAid_sendsArendeidentitetOfAtMost31Characters() {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
+
+		assertThat(captureRequest().getGenerellaFrageparametrar().getArendeidentitet()).matches("[0-9a-f]{31}");
 	}
 
 	@Test
@@ -212,14 +344,65 @@ class SSBTEKIntegrationTest {
 			.withFK(new ForsakringskassanSvar().withError(new ssbtek.Error()
 				.withKalla(KallaEnum.BT)
 				.withFelkod("403")
-				.withFelmeddelande("Forbidden\nINFO forged line")));
+				.withFelmeddelande("Forbidden\nINFO forged line\r\tend")));
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
+
+		assertThat(output.getOut()).contains("fk=ERROR(BT/403: Forbidden INFO forged line  end)");
+	}
+
+	@Test
+	void getFinancialAid_withSwedishLettersInErrorMessage_keepsThem(final CapturedOutput output) {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withAF(new ArbetsformedlingenSvar().withError(new ssbtek.Error()
+				.withKalla(KallaEnum.BT)
+				.withFelkod("303")
+				.withFelmeddelande("Angiven period är större än tolv månader, korrigera frågan och ställ om den.")));
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
+
+		assertThat(output.getOut()).contains("af=ERROR(BT/303: Angiven period är större än tolv månader, korrigera frågan och ställ om den.)");
+	}
+
+	@Test
+	void getFinancialAid_withUnicodeLineBreaksInErrorMessage_logsItOnOneLine(final CapturedOutput output) {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withFK(new ForsakringskassanSvar().withError(new ssbtek.Error()
+				.withKalla(KallaEnum.BT)
+				.withFelkod("403")
+				.withFelmeddelande(String.join("", "a", Character.toString(0x85), "b", Character.toString(0x2028), "c", Character.toString(0x2029), "d"))));
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
+
+		assertThat(output.getOut()).contains("fk=ERROR(BT/403: a b c d)");
+	}
+
+	@Test
+	void getFinancialAid_withLongErrorMessage_logsTheFirst500Characters(final CapturedOutput output) {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withAF(new ArbetsformedlingenSvar().withError(new ssbtek.Error()
+				.withKalla(KallaEnum.BT)
+				.withFelkod("500")
+				.withFelmeddelande("x".repeat(500) + "y")));
 		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
 
 		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
 
 		assertThat(output.getOut())
-			.contains("fk=ERROR(BT/403: Forbidden")
-			.doesNotContain("\nINFO forged line");
+			.contains("af=ERROR(BT/500: " + "x".repeat(500) + ")")
+			.doesNotContain("xy");
+	}
+
+	@Test
+	void getFinancialAid_withCsnNotAsked_logsNotAsked(final CapturedOutput output) {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TODAY.minusMonths(2).minusDays(1));
+
+		assertThat(output.getOut()).contains("SSBTEK response status: af=MISSING, csn=NOT_ASKED, fk=MISSING");
 	}
 
 	@Test

@@ -20,9 +20,10 @@ not say what was wrong. Only the agency's `felmeddelande` explains its code.
 
 ## Decision
 
-- `SSBTEK response status` logs, per agency, `DATA`, `EMPTY`, `MISSING` or `ERROR(kalla/felkod: felmeddelande)`, and
+- `SSBTEK response status` logs, per agency, `DATA`, `EMPTY`, `MISSING`, `NOT_ASKED` or `ERROR(kalla/felkod: felmeddelande)`, and
   the call's duration. Several messages are joined with `; `. The message is logged as the agency wrote it, unmasked,
-  with only line breaks and control characters removed against log injection.
+  with line breaks and control characters, Unicode ones included, replaced with a space against log injection. It is
+  cut at 500 characters.
 - `SSBTEK returned SOAP fault` still logs codes only: the fault code, SSBTEK's `felkod` if the detail has one, the
   names of the detail's elements, and the duration. The element name tells a fault from SSBTEK
   (`hamtaBastjanstInformationFault`) apart from one raised in front of it at Försäkringskassan (such as

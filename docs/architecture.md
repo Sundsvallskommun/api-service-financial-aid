@@ -56,6 +56,7 @@ response. The caller cannot tell these apart; only the log can (see Logging belo
 |--------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------|-------------------------------------------------|
 | A required query parameter is missing, a date is not ISO, or `municipalityId` or `personalNumber` is invalid | Spring and dept44                                             | 400                                             |
 | `fromDate` is after `toDate`                                                                                 | `SSBTEKIntegration`, before the call                          | 400                                             |
+| `toDate` is after today, or `fromDate` is more than 24 months before today                                   | `SSBTEKIntegration`, before the call                          | 400                                             |
 | SSBTEK answers with a SOAP fault                                                                             | `SSBTEKClient`                                                | 502, detail `Communication failure with SSBTEK` |
 | Transport failure: connection refused, TLS handshake, timeout, HTTP error status                             | `SSBTEKClient`                                                | 502, same detail                                |
 | The circuit breaker `ssbtek` is open                                                                         | `@CircuitBreaker` on `SSBTEKClient.getBaseServiceInformation` | 503                                             |
@@ -73,7 +74,7 @@ The responses hold sensitive personal data, so logging is limited on purpose:
   `src/main/resources/META-INF/spring.factories` so that it wins over dept44's own setting. No request or response
   body is logged, incoming or outgoing.
 - The service logs the personal number on one line: `Received financial aid request`, with the dates.
-- `SSBTEK response status` logs, per agency, `DATA`, `EMPTY`, `MISSING` or `ERROR(kalla/felkod: felmeddelande)`, and
+- `SSBTEK response status` logs, per agency, `DATA`, `EMPTY`, `MISSING`, `NOT_ASKED` or `ERROR(kalla/felkod: felmeddelande)`, and
   the call's duration. The agency's `felmeddelande` is logged unmasked, so it may hold personal data, the personal
   number included.
 - A SOAP fault logs the fault code, `felkod`, the names of the detail elements and the duration. The fault string and

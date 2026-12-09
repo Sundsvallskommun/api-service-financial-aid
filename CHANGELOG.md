@@ -5,6 +5,10 @@ Every change to the service, newest date first. One short line per change.
 ## 2026-12-09
 
 - Log the error message of each agency that answers with an error.
+- Keep the Swedish letters in a logged agency error message.
+- Reject a toDate in the future and a fromDate more than 24 months back with 400.
+- Ask AF for at most the last twelve months of the period, and CSN only for the part from two months before today.
+- Send an arendeidentitet of 31 characters, the most CSN accepts.
 - Log the stack trace of an SSBTEK transport failure, unless integration.ssbtek.log-transport-failure-stack-trace is false.
 - Answer an SSBTEK SOAP fault with 502 and keep its fault string out of the log and the response.
 

@@ -1,6 +1,7 @@
 package se.sundsvall.financialaid.integration.ssbtek;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -52,6 +53,11 @@ public class SSBTEKIntegration {
 	private static final String ORGANISATION_NAME = "Sundsvalls kommun";
 	private static final String FK_AKTORSID = "026-51";
 	private static final String FK_VERSION = "v9";
+	private static final int MAX_MONTHS_BACK = 24;
+	private static final int AF_MAX_MONTHS = 12;
+	private static final int CSN_MAX_MONTHS_BACK = 2;
+	private static final int ARENDEIDENTITET_MAX_LENGTH = 31;
+	private static final int LOGGED_MESSAGE_MAX_LENGTH = 500;
 
 	private static DatatypeFactory createDatatypeFactory() {
 		try {
@@ -62,51 +68,65 @@ public class SSBTEKIntegration {
 	}
 
 	private final SSBTEKClient client;
+	private final Clock clock;
 
-	public SSBTEKIntegration(final SSBTEKClient client) {
+	public SSBTEKIntegration(final SSBTEKClient client, final Clock clock) {
 		this.client = client;
+		this.clock = clock;
 	}
 
 	public Map<String, Map<String, Object>> getFinancialAid(final String personalNumber, final LocalDate fromDate, final LocalDate toDate) {
-		if (fromDate.isAfter(toDate)) {
-			throw Problem.valueOf(BAD_REQUEST, "fromDate must not be after toDate");
-		}
+		final var today = LocalDate.now(clock);
+		validatePeriod(fromDate, toDate, today);
 		LOG.info("Received financial aid request: personalNumber={}, fromDate={}, toDate={}",
 			sanitizeForLogging(personalNumber),
 			sanitizeForLogging(fromDate.toString()),
 			sanitizeForLogging(toDate.toString()));
 		final var start = System.nanoTime();
-		final var response = client.getBaseServiceInformation(buildRequest(personalNumber, fromDate, toDate));
+		final var request = buildRequest(personalNumber, fromDate, toDate, today);
+		final var response = client.getBaseServiceInformation(request);
 		final var responseData = response.getSvarsdata();
-		logAgencyOutcomes(responseData, SSBTEKClient.measureMillisecondsSince(start));
+		logAgencyOutcomes(request.getSpecifikaFrageparametrar(), responseData, SSBTEKClient.measureMillisecondsSince(start));
 
 		return mapResponse(responseData);
 	}
 
-	private static void logAgencyOutcomes(final SammansattBastjanstSvarData responseData, final long durationMs) {
+	private static void logAgencyOutcomes(final SpecifikaFrageparametrar asked, final SammansattBastjanstSvarData responseData, final long durationMs) {
 		LOG.info("SSBTEK response status: af={}, csn={}, fk={}, skv={}, so={}, tns={}, miv={}, durationMs={}",
-			describeAgencyOutcome(responseData.getAF(), ArbetsformedlingenSvar::getData, ArbetsformedlingenSvar::getError),
-			describeAgencyOutcome(responseData.getCSN(), CsnSvar::getData, CsnSvar::getError),
-			describeAgencyOutcome(responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError),
-			describeAgencyOutcome(responseData.getSKV(), SkatteverketSvar::getData, SkatteverketSvar::getError),
-			describeAgencyOutcome(responseData.getSO(), AkassornasSamorganisationSvar::getData, AkassornasSamorganisationSvar::getError),
-			describeAgencyOutcome(responseData.getTNS(), TransportstyrelsenSvar::getData, TransportstyrelsenSvar::getError),
-			describeAgencyOutcome(responseData.getMIV(), MigrationsverketSvar::getData, MigrationsverketSvar::getError),
+			describeAgencyOutcome(asked.getAF().isInkludera(), responseData.getAF(), ArbetsformedlingenSvar::getData, ArbetsformedlingenSvar::getError),
+			describeAgencyOutcome(asked.getCSN().isInkludera(), responseData.getCSN(), CsnSvar::getData, CsnSvar::getError),
+			describeAgencyOutcome(asked.getFK().isInkludera(), responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError),
+			describeAgencyOutcome(asked.getSKV().isInkludera(), responseData.getSKV(), SkatteverketSvar::getData, SkatteverketSvar::getError),
+			describeAgencyOutcome(asked.getSO().isInkludera(), responseData.getSO(), AkassornasSamorganisationSvar::getData, AkassornasSamorganisationSvar::getError),
+			describeAgencyOutcome(asked.getTNS().isInkludera(), responseData.getTNS(), TransportstyrelsenSvar::getData, TransportstyrelsenSvar::getError),
+			describeAgencyOutcome(asked.getMIV().isInkludera(), responseData.getMIV(), MigrationsverketSvar::getData, MigrationsverketSvar::getError),
 			durationMs);
 	}
 
-	private static <T> String describeAgencyOutcome(final T agencyResponse, final Function<T, Object> data, final Function<T, ssbtek.Error> error) {
+	private static <T> String describeAgencyOutcome(final boolean asked, final T agencyResponse, final Function<T, Object> data, final Function<T, ssbtek.Error> error) {
+		if (!asked) {
+			return "NOT_ASKED";
+		}
 		if (agencyResponse == null) {
 			return "MISSING";
 		}
 		final var agencyError = error.apply(agencyResponse);
 		if (agencyError != null) {
 			final var felmeddelande = String.join("; ", agencyError.getFelmeddelande());
-			return "ERROR(%s/%s: %s)".formatted(agencyError.getKalla(), sanitizeForLogging(agencyError.getFelkod()), sanitizeForLogging(felmeddelande));
+			return "ERROR(%s/%s: %s)".formatted(agencyError.getKalla(), sanitizeForLogging(agencyError.getFelkod()), prepareMessageForLogging(felmeddelande));
 		}
 		return Optional.ofNullable(data.apply(agencyResponse))
 			.map(present -> "DATA")
 			.orElse("EMPTY");
+	}
+
+	/**
+	 * Unlike sanitizeForLogging, which removes every character outside ASCII, keeps the Swedish letters of an agency's
+	 * message. Line breaks and other control characters, Unicode ones included, become spaces.
+	 */
+	private static String prepareMessageForLogging(final String text) {
+		final var oneLine = text.replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ");
+		return oneLine.substring(0, Math.min(oneLine.length(), LOGGED_MESSAGE_MAX_LENGTH));
 	}
 
 	private static Map<String, Map<String, Object>> mapResponse(final SammansattBastjanstSvarData responseData) {
@@ -129,7 +149,65 @@ public class SSBTEKIntegration {
 		}
 	}
 
-	private static SammansattBastjanstFraga buildRequest(final String personalNumber, final LocalDate fromDate, final LocalDate toDate) {
+	private static void validatePeriod(final LocalDate fromDate, final LocalDate toDate, final LocalDate today) {
+		if (fromDate.isAfter(toDate)) {
+			throw Problem.valueOf(BAD_REQUEST, "fromDate must not be after toDate");
+		}
+		if (toDate.isAfter(today)) {
+			throw Problem.valueOf(BAD_REQUEST, "toDate must not be in the future");
+		}
+		if (fromDate.isBefore(today.minusMonths(MAX_MONTHS_BACK).plusDays(1))) {
+			throw Problem.valueOf(BAD_REQUEST, "fromDate must not be more than %d months back".formatted(MAX_MONTHS_BACK));
+		}
+	}
+
+	/**
+	 * Arbetsförmedlingen rejects a period longer than twelve months, so it is asked for the last twelve months of the
+	 * period.
+	 */
+	private static Arbetsformedlingen createAfQuestion(final LocalDate fromDate, final LocalDate toDate) {
+		final var afFromDate = selectLaterDate(fromDate, toDate.minusMonths(AF_MAX_MONTHS).plusDays(1));
+		return new Arbetsformedlingen()
+			.withInkludera(true)
+			.withTidsperiod(createTidsperiod(afFromDate, toDate));
+	}
+
+	/**
+	 * CSN rejects a fromDate more than two months before today, so it is asked for the part of the period after that, and
+	 * not asked at all when the period ends before it.
+	 */
+	private static Csn createCsnQuestion(final LocalDate fromDate, final LocalDate toDate, final LocalDate today) {
+		final var csnFromDate = selectLaterDate(fromDate, today.minusMonths(CSN_MAX_MONTHS_BACK));
+		if (csnFromDate.isAfter(toDate)) {
+			return new Csn().withInkludera(false);
+		}
+		return new Csn()
+			.withInkludera(true)
+			.withTidsperiod(createTidsperiod(csnFromDate, toDate));
+	}
+
+	private static LocalDate selectLaterDate(final LocalDate first, final LocalDate second) {
+		if (first.isAfter(second)) {
+			return first;
+		}
+		return second;
+	}
+
+	private static Tidsperiod createTidsperiod(final LocalDate fromDate, final LocalDate toDate) {
+		return new Tidsperiod()
+			.withFromDatum(toXmlDate(fromDate))
+			.withTomDatum(toXmlDate(toDate));
+	}
+
+	/**
+	 * Kept within the 31 characters of CSN's household id, which SSBTEK appears to fill from the arendeidentitet: with a
+	 * full UUID, CSN answered every call with a format error.
+	 */
+	private static String createArendeidentitet() {
+		return UUID.randomUUID().toString().replace("-", "").substring(0, ARENDEIDENTITET_MAX_LENGTH);
+	}
+
+	private static SammansattBastjanstFraga buildRequest(final String personalNumber, final LocalDate fromDate, final LocalDate toDate, final LocalDate today) {
 		return new SammansattBastjanstFraga()
 			.withGenerellaFrageparametrar(new GenerellaFrageparametrar()
 				.withKorrelationsid(RequestId.get())
@@ -139,15 +217,13 @@ public class SSBTEKIntegration {
 					.withNamn(ORGANISATION_NAME)
 					.withHandlaggare("system"))
 				.withPersonidentitet(personalNumber)
-				.withArendeidentitet(UUID.randomUUID().toString())
-				.withTidsperiod(new Tidsperiod()
-					.withFromDatum(toXmlDate(fromDate))
-					.withTomDatum(toXmlDate(toDate)))
+				.withArendeidentitet(createArendeidentitet())
+				.withTidsperiod(createTidsperiod(fromDate, toDate))
 				.withSyfte("Beslut om eller kontroll av Ekonomisk försörjningsstöd")
 				.withLagtext("11 kap. 11 a § socialtjänstlagen (2001:453), 5 § förordning (2008:975) om uppgiftsskyldighet i vissa fall enligt socialtjänstlagen."))
 			.withSpecifikaFrageparametrar(new SpecifikaFrageparametrar()
-				.withAF(new Arbetsformedlingen().withInkludera(true))
-				.withCSN(new Csn().withInkludera(true))
+				.withAF(createAfQuestion(fromDate, toDate))
+				.withCSN(createCsnQuestion(fromDate, toDate, today))
 				.withFK(new Forsakringskassan()
 					.withInkludera(true)
 					.withFraga(new ForsakringskassanFraga()
