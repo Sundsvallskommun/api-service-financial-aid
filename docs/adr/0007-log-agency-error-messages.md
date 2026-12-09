@@ -1,4 +1,4 @@
-# 0003 Log agency error messages
+# 0007 Log agency error messages
 
 ## Status
 
@@ -14,7 +14,7 @@ per call, what came back and how long it took. The answers from SSBTEK carry two
 - Free text: an agency's `felmeddelande`, the fault string and the text in a fault's detail. These are written by
   another system, and nothing stops them from quoting the request, personal number included.
 
-At first the service logged codes only. In production, four of seven agencies answered every call with an error,
+[0003](0003-log-outcome-codes-not-free-text.md) logged codes only. In production, four of seven agencies answered every call with an error,
 such as `fk=ERROR(BT/403)` and `miv=ERROR(SSBT/200)`. The XSD documents `kalla` but not the codes, so the log could
 not say what was wrong. Only the agency's `felmeddelande` explains its code.
 
