@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. Amended by [0007](0007-log-agency-error-messages.md): an agency's error message may quote the personal
+number, so it can appear on the status line too.
 
 ## Context
 

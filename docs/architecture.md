@@ -72,9 +72,10 @@ The responses hold sensitive personal data, so logging is limited on purpose:
 - `PayloadLoggerSilencer` forces the logger `se.sundsvall.dept44.payload` to `OFF`. It is registered in
   `src/main/resources/META-INF/spring.factories` so that it wins over dept44's own setting. No request or response
   body is logged, incoming or outgoing.
-- The personal number is logged on one line only: `Received financial aid request`, with the dates.
-- `SSBTEK response status` logs, per agency, `DATA`, `EMPTY`, `MISSING` or `ERROR(kalla/felkod)`, and the call's
-  duration. The agency's `felmeddelande` is never logged, since it is free text that may hold personal data.
+- The service logs the personal number on one line: `Received financial aid request`, with the dates.
+- `SSBTEK response status` logs, per agency, `DATA`, `EMPTY`, `MISSING` or `ERROR(kalla/felkod: felmeddelande)`, and
+  the call's duration. The agency's `felmeddelande` is logged unmasked, so it may hold personal data, the personal
+  number included.
 - A SOAP fault logs the fault code, `felkod`, the names of the detail elements and the duration. The fault string and
   the detail text are never logged.
 - A transport failure logs the innermost cause's class and message and the duration. The same line carries the stack

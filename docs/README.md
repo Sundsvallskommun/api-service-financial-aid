@@ -14,5 +14,6 @@ Getting started and configuration are in the [root README](../README.md). Change
 | [adr/0004-request-id-as-korrelationsid.md](adr/0004-request-id-as-korrelationsid.md)                                       | Why the request id is sent as korrelationsid                                 |
 | [adr/0005-transport-failure-stack-trace-behind-a-property.md](adr/0005-transport-failure-stack-trace-behind-a-property.md) | Why transport failures log a stack trace, and the property that turns it off |
 | [adr/0006-upstream-failures-as-502-with-a-fixed-detail.md](adr/0006-upstream-failures-as-502-with-a-fixed-detail.md)       | Why upstream failures are 502, and why dept44's fault interceptor is off     |
+| [adr/0007-log-agency-error-messages.md](adr/0007-log-agency-error-messages.md)                                             | Why agency error messages are logged, and what is still left out             |
 
 Ownership, environments and contacts: Confluence. TODO: link to the service page.

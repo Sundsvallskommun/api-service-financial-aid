@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded by [0007](0007-log-agency-error-messages.md)
 
 ## Context
 
