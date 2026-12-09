@@ -26,6 +26,8 @@ import ssbtek.SammansattBastjanstFraga;
 import ssbtek.SammansattBastjanstSvar;
 import ssbtek.SammansattBastjanstSvarData;
 
+import static java.time.Month.AUGUST;
+import static java.time.Month.FEBRUARY;
 import static java.time.Month.JANUARY;
 import static java.time.Month.JULY;
 import static java.time.Month.JUNE;
@@ -101,7 +103,7 @@ class SSBTEKIntegrationTest {
 	void getFinancialAid_withToDateAtEndOfFebruary_asksAfFromTheLeapDay() {
 		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
 
-		integration.getFinancialAid(PERSONAL_NUMBER, LocalDate.of(2023, 8, 1), LocalDate.of(2025, 2, 28));
+		integration.getFinancialAid(PERSONAL_NUMBER, LocalDate.of(2023, AUGUST, 1), LocalDate.of(2025, FEBRUARY, 28));
 
 		// Twelve calendar months counted inclusively hold 366 days when they span 29 February
 		final var af = captureRequest().getSpecifikaFrageparametrar().getAF();
