@@ -79,7 +79,7 @@ class SSBTEKIntegrationTest {
 
 	@Test
 	void getFinancialAid_withFromDateMoreThan24MonthsBack_throwsBadRequestWithoutCallingSsbtek() {
-		assertThatThrownBy(() -> integration.getFinancialAid(PERSONAL_NUMBER, TODAY.minusMonths(24).minusDays(1), TO_DATE))
+		assertThatThrownBy(() -> integration.getFinancialAid(PERSONAL_NUMBER, TODAY.minusMonths(24), TO_DATE))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasMessageContaining("fromDate must not be more than 24 months back")
 			.satisfies(thrown -> assertThat(((ThrowableProblem) thrown).getStatus().value()).isEqualTo(BAD_REQUEST.value()));
@@ -87,21 +87,33 @@ class SSBTEKIntegrationTest {
 	}
 
 	@Test
-	void getFinancialAid_withFromDateExactly24MonthsBack_sendsWholePeriodInGeneralParameters() {
+	void getFinancialAid_withExactly24MonthsEndingToday_sendsWholePeriodInGeneralParameters() {
 		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
 
-		integration.getFinancialAid(PERSONAL_NUMBER, TODAY.minusMonths(24), TODAY);
+		integration.getFinancialAid(PERSONAL_NUMBER, TODAY.minusMonths(24).plusDays(1), TODAY);
 
 		final var tidsperiod = captureRequest().getGenerellaFrageparametrar().getTidsperiod();
-		assertThat(tidsperiod.getFromDatum()).hasToString("2023-07-15");
+		assertThat(tidsperiod.getFromDatum()).hasToString("2023-07-16");
 		assertThat(tidsperiod.getTomDatum()).hasToString("2025-07-15");
+	}
+
+	@Test
+	void getFinancialAid_withToDateAtEndOfFebruary_asksAfFromTheLeapDay() {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		integration.getFinancialAid(PERSONAL_NUMBER, LocalDate.of(2023, 8, 1), LocalDate.of(2025, 2, 28));
+
+		// Twelve calendar months counted inclusively hold 366 days when they span 29 February
+		final var af = captureRequest().getSpecifikaFrageparametrar().getAF();
+		assertThat(af.getTidsperiod().getFromDatum()).hasToString("2024-02-29");
+		assertThat(af.getTidsperiod().getTomDatum()).hasToString("2025-02-28");
 	}
 
 	@Test
 	void getFinancialAid_withPeriodLongerThan12Months_asksAfForTheLast12Months() {
 		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
 
-		integration.getFinancialAid(PERSONAL_NUMBER, TODAY.minusMonths(24), LocalDate.of(2025, JUNE, 30));
+		integration.getFinancialAid(PERSONAL_NUMBER, TODAY.minusMonths(24).plusDays(1), LocalDate.of(2025, JUNE, 30));
 
 		final var af = captureRequest().getSpecifikaFrageparametrar().getAF();
 		assertThat(af.isInkludera()).isTrue();
@@ -352,6 +364,45 @@ class SSBTEKIntegrationTest {
 		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
 
 		assertThat(output.getOut()).contains("af=ERROR(BT/303: Angiven period är större än tolv månader, korrigera frågan och ställ om den.)");
+	}
+
+	@Test
+	void getFinancialAid_withUnicodeLineBreaksInErrorMessage_logsItOnOneLine(final CapturedOutput output) {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withFK(new ForsakringskassanSvar().withError(new ssbtek.Error()
+				.withKalla(KallaEnum.BT)
+				.withFelkod("403")
+				.withFelmeddelande(String.join("", "a", Character.toString(0x85), "b", Character.toString(0x2028), "c", Character.toString(0x2029), "d"))));
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
+
+		assertThat(output.getOut()).contains("fk=ERROR(BT/403: a b c d)");
+	}
+
+	@Test
+	void getFinancialAid_withLongErrorMessage_logsTheFirst500Characters(final CapturedOutput output) {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withAF(new ArbetsformedlingenSvar().withError(new ssbtek.Error()
+				.withKalla(KallaEnum.BT)
+				.withFelkod("500")
+				.withFelmeddelande("x".repeat(500) + "y")));
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
+
+		assertThat(output.getOut())
+			.contains("af=ERROR(BT/500: " + "x".repeat(500) + ")")
+			.doesNotContain("xy");
+	}
+
+	@Test
+	void getFinancialAid_withCsnNotAsked_logsNotAsked(final CapturedOutput output) {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TODAY.minusMonths(2).minusDays(1));
+
+		assertThat(output.getOut()).contains("SSBTEK response status: af=MISSING, csn=NOT_ASKED, fk=MISSING");
 	}
 
 	@Test

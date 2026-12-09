@@ -57,6 +57,7 @@ public class SSBTEKIntegration {
 	private static final int AF_MAX_MONTHS = 12;
 	private static final int CSN_MAX_MONTHS_BACK = 2;
 	private static final int ARENDEIDENTITET_MAX_LENGTH = 31;
+	private static final int LOGGED_MESSAGE_MAX_LENGTH = 500;
 
 	private static DatatypeFactory createDatatypeFactory() {
 		try {
@@ -82,33 +83,37 @@ public class SSBTEKIntegration {
 			sanitizeForLogging(fromDate.toString()),
 			sanitizeForLogging(toDate.toString()));
 		final var start = System.nanoTime();
-		final var response = client.getBaseServiceInformation(buildRequest(personalNumber, fromDate, toDate, today));
+		final var request = buildRequest(personalNumber, fromDate, toDate, today);
+		final var response = client.getBaseServiceInformation(request);
 		final var responseData = response.getSvarsdata();
-		logAgencyOutcomes(responseData, SSBTEKClient.measureMillisecondsSince(start));
+		logAgencyOutcomes(request.getSpecifikaFrageparametrar(), responseData, SSBTEKClient.measureMillisecondsSince(start));
 
 		return mapResponse(responseData);
 	}
 
-	private static void logAgencyOutcomes(final SammansattBastjanstSvarData responseData, final long durationMs) {
+	private static void logAgencyOutcomes(final SpecifikaFrageparametrar asked, final SammansattBastjanstSvarData responseData, final long durationMs) {
 		LOG.info("SSBTEK response status: af={}, csn={}, fk={}, skv={}, so={}, tns={}, miv={}, durationMs={}",
-			describeAgencyOutcome(responseData.getAF(), ArbetsformedlingenSvar::getData, ArbetsformedlingenSvar::getError),
-			describeAgencyOutcome(responseData.getCSN(), CsnSvar::getData, CsnSvar::getError),
-			describeAgencyOutcome(responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError),
-			describeAgencyOutcome(responseData.getSKV(), SkatteverketSvar::getData, SkatteverketSvar::getError),
-			describeAgencyOutcome(responseData.getSO(), AkassornasSamorganisationSvar::getData, AkassornasSamorganisationSvar::getError),
-			describeAgencyOutcome(responseData.getTNS(), TransportstyrelsenSvar::getData, TransportstyrelsenSvar::getError),
-			describeAgencyOutcome(responseData.getMIV(), MigrationsverketSvar::getData, MigrationsverketSvar::getError),
+			describeAgencyOutcome(asked.getAF().isInkludera(), responseData.getAF(), ArbetsformedlingenSvar::getData, ArbetsformedlingenSvar::getError),
+			describeAgencyOutcome(asked.getCSN().isInkludera(), responseData.getCSN(), CsnSvar::getData, CsnSvar::getError),
+			describeAgencyOutcome(asked.getFK().isInkludera(), responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError),
+			describeAgencyOutcome(asked.getSKV().isInkludera(), responseData.getSKV(), SkatteverketSvar::getData, SkatteverketSvar::getError),
+			describeAgencyOutcome(asked.getSO().isInkludera(), responseData.getSO(), AkassornasSamorganisationSvar::getData, AkassornasSamorganisationSvar::getError),
+			describeAgencyOutcome(asked.getTNS().isInkludera(), responseData.getTNS(), TransportstyrelsenSvar::getData, TransportstyrelsenSvar::getError),
+			describeAgencyOutcome(asked.getMIV().isInkludera(), responseData.getMIV(), MigrationsverketSvar::getData, MigrationsverketSvar::getError),
 			durationMs);
 	}
 
-	private static <T> String describeAgencyOutcome(final T agencyResponse, final Function<T, Object> data, final Function<T, ssbtek.Error> error) {
+	private static <T> String describeAgencyOutcome(final boolean asked, final T agencyResponse, final Function<T, Object> data, final Function<T, ssbtek.Error> error) {
+		if (!asked) {
+			return "NOT_ASKED";
+		}
 		if (agencyResponse == null) {
 			return "MISSING";
 		}
 		final var agencyError = error.apply(agencyResponse);
 		if (agencyError != null) {
 			final var felmeddelande = String.join("; ", agencyError.getFelmeddelande());
-			return "ERROR(%s/%s: %s)".formatted(agencyError.getKalla(), sanitizeForLogging(agencyError.getFelkod()), replaceControlCharacters(felmeddelande));
+			return "ERROR(%s/%s: %s)".formatted(agencyError.getKalla(), sanitizeForLogging(agencyError.getFelkod()), prepareMessageForLogging(felmeddelande));
 		}
 		return Optional.ofNullable(data.apply(agencyResponse))
 			.map(present -> "DATA")
@@ -117,10 +122,11 @@ public class SSBTEKIntegration {
 
 	/**
 	 * Unlike sanitizeForLogging, which removes every character outside ASCII, keeps the Swedish letters of an agency's
-	 * message.
+	 * message. Line breaks and other control characters, Unicode ones included, become spaces.
 	 */
-	private static String replaceControlCharacters(final String text) {
-		return text.replaceAll("\\p{Cntrl}", " ");
+	private static String prepareMessageForLogging(final String text) {
+		final var oneLine = text.replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ");
+		return oneLine.substring(0, Math.min(oneLine.length(), LOGGED_MESSAGE_MAX_LENGTH));
 	}
 
 	private static Map<String, Map<String, Object>> mapResponse(final SammansattBastjanstSvarData responseData) {
@@ -150,7 +156,7 @@ public class SSBTEKIntegration {
 		if (toDate.isAfter(today)) {
 			throw Problem.valueOf(BAD_REQUEST, "toDate must not be in the future");
 		}
-		if (fromDate.isBefore(today.minusMonths(MAX_MONTHS_BACK))) {
+		if (fromDate.isBefore(today.minusMonths(MAX_MONTHS_BACK).plusDays(1))) {
 			throw Problem.valueOf(BAD_REQUEST, "fromDate must not be more than %d months back".formatted(MAX_MONTHS_BACK));
 		}
 	}

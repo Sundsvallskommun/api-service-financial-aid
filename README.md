@@ -58,6 +58,24 @@ See the [API Documentation](#api-documentation) for detailed information on avai
 curl -X 'GET' 'http://localhost:8080/2281/financial-aid?personalNumber=199001011234&fromDate=2025-01-01&toDate=2025-06-30'
 ```
 
+### The period
+
+The service answers 400 when `toDate` is after today or `fromDate` is earlier than 24 months before today, counted so
+that the longest period is exactly 24 months ending today. Today is the date in Europe/Stockholm.
+
+Two agencies reject periods the others accept, so the service asks them about part of the period only. The response
+does not say so:
+
+|             Agency              |                                                        Answers for                                                        |
+|---------------------------------|---------------------------------------------------------------------------------------------------------------------------|
+| `af` (Arbetsförmedlingen)       | The last twelve months of the period, ending on `toDate`                                                                  |
+| `csn`                           | The part of the period from two months before today. Not asked when the period ends before that, and then an empty object |
+| `fk`, `skv`, `so`, `tns`, `miv` | The whole period                                                                                                          |
+
+Example, asked on 2026-12-09 for `fromDate=2025-01-01&toDate=2026-11-30`: `af` answers for 2025-12-01 to 2026-11-30,
+`csn` for 2026-10-09 to 2026-11-30, the others for the whole period. The rules and their sources are in
+[docs/ssbtek.md](docs/ssbtek.md).
+
 ## Configuration
 
 Configuration is crucial for the application to run successfully. Ensure all necessary settings are configured in
