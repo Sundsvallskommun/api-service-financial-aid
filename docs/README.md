@@ -15,5 +15,6 @@ Getting started and configuration are in the [root README](../README.md). Change
 | [adr/0005-transport-failure-stack-trace-behind-a-property.md](adr/0005-transport-failure-stack-trace-behind-a-property.md) | Why transport failures log a stack trace, and the property that turns it off |
 | [adr/0006-upstream-failures-as-502-with-a-fixed-detail.md](adr/0006-upstream-failures-as-502-with-a-fixed-detail.md)       | Why upstream failures are 502, and why dept44's fault interceptor is off     |
 | [adr/0007-log-agency-error-messages.md](adr/0007-log-agency-error-messages.md)                                             | Why agency error messages are logged, and what is still left out             |
+| [adr/0008-period-per-agency.md](adr/0008-period-per-agency.md)                                                             | Why the period is at most 24 months, and how it is cut for AF and CSN        |
 
 Ownership, environments and contacts: Confluence. TODO: link to the service page.

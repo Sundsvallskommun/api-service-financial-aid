@@ -1,12 +1,19 @@
 package se.sundsvall.financialaid.apptest;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import se.sundsvall.dept44.test.AbstractAppTest;
 import se.sundsvall.dept44.test.annotation.wiremock.WireMockAppTestSuite;
 import se.sundsvall.financialaid.Application;
@@ -17,10 +24,21 @@ import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.OK;
 
 @ExtendWith(OutputCaptureExtension.class)
+@Import(FinancialAidIT.FixedClockConfiguration.class)
 @WireMockAppTestSuite(
 	files = "classpath:/FinancialAidIT/",
 	classes = Application.class)
 class FinancialAidIT extends AbstractAppTest {
+
+	@TestConfiguration
+	static class FixedClockConfiguration {
+
+		@Bean
+		@Primary
+		Clock fixedClock() {
+			return Clock.fixed(Instant.parse("2025-07-15T10:00:00Z"), ZoneId.of("Europe/Stockholm"));
+		}
+	}
 
 	private static final String MUNICIPALITY_ID = "2281";
 	private static final String SERVICE_PATH = "/" + MUNICIPALITY_ID + "/financial-aid?personalNumber=199001011234&fromDate=2025-01-01&toDate=2025-06-30";
