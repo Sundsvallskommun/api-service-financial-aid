@@ -1,6 +1,8 @@
 package se.sundsvall.financialaid.integration.ssbtek;
 
+import ch.qos.logback.classic.Level;
 import jakarta.xml.bind.JAXBElement;
+import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.util.Locale;
 import javax.xml.namespace.QName;
@@ -9,6 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.oxm.Unmarshaller;
@@ -169,5 +172,36 @@ class SSBTEKClientTest {
 			.hasMessageContaining(SSBTEKClient.SANITIZED_DETAIL)
 			.hasMessageNotContaining("Read timed out");
 		assertThat(output.getOut()).contains("SSBTEK transport failure: java.net.SocketTimeoutException: Read timed out, durationMs=");
+	}
+
+	@Test
+	void getBaseServiceInformation_onTransportFailure_logsStackTrace(final CapturedOutput output) {
+		when(template.marshalSendAndReceive(any(Object.class)))
+			.thenThrow(new WebServiceIOException("I/O error: Connection reset", new SocketException("Connection reset")));
+
+		assertThatThrownBy(() -> client.getBaseServiceInformation(new SammansattBastjanstFraga()))
+			.isInstanceOf(ThrowableProblem.class);
+		assertThat(output.getOut())
+			.contains("SSBTEK transport failure stack trace")
+			.contains("Caused by: java.net.SocketException: Connection reset")
+			.contains("at se.sundsvall.financialaid.integration.ssbtek.SSBTEKClientTest");
+	}
+
+	@Test
+	void getBaseServiceInformation_onTransportFailureWithStackTraceLoggerOff_logsSummaryOnly(final CapturedOutput output) {
+		final var stackTraceLogger = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(SSBTEKClient.class.getName() + ".stacktrace");
+		stackTraceLogger.setLevel(Level.OFF);
+		try {
+			when(template.marshalSendAndReceive(any(Object.class)))
+				.thenThrow(new WebServiceIOException("I/O error: Connection reset", new SocketException("Connection reset")));
+
+			assertThatThrownBy(() -> client.getBaseServiceInformation(new SammansattBastjanstFraga()))
+				.isInstanceOf(ThrowableProblem.class);
+			assertThat(output.getOut())
+				.contains("SSBTEK transport failure: java.net.SocketException: Connection reset, durationMs=")
+				.doesNotContain("SSBTEK transport failure stack trace");
+		} finally {
+			stackTraceLogger.setLevel(null);
+		}
 	}
 }

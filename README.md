@@ -75,6 +75,10 @@ Configuration is crucial for the application to run successfully. Ensure all nec
 
 The service does not start if a required property is blank.
 
+|                                       Property                                       |      Default      |                                                   Meaning                                                   |
+|--------------------------------------------------------------------------------------|-------------------|-------------------------------------------------------------------------------------------------------------|
+| `logging.level.se.sundsvall.financialaid.integration.ssbtek.SSBTEKClient.stacktrace` | inherited, `INFO` | Stack trace of an SSBTEK transport failure, logged at `WARN`. Set to `OFF` to log only the one-line summary |
+
 ### Additional Notes
 
 - **Application Profiles:**

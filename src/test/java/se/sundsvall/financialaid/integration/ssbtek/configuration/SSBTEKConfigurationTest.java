@@ -5,6 +5,7 @@ import java.security.KeyStore;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.zalando.logbook.Logbook;
+import se.sundsvall.dept44.configuration.webservicetemplate.interceptor.DefaultFaultInterceptor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -26,6 +27,15 @@ class SSBTEKConfigurationTest {
 
 		assertThat(template).isNotNull();
 		assertThat(template.getDefaultUri()).isEqualTo(URL);
+	}
+
+	@Test
+	void ssbtekWebServiceTemplate_leavesSoapFaultsToTheClient() throws Exception {
+		final var properties = new SSBTEKProperties(URL, 5, 30, createEmptyPkcs12KeystoreAsBase64(), PASSWORD);
+
+		final var template = configuration.ssbtekWebServiceTemplate(properties, logbook);
+
+		assertThat(template.getInterceptors()).noneMatch(DefaultFaultInterceptor.class::isInstance);
 	}
 
 	@Test

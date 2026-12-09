@@ -1,0 +1,9 @@
+{
+	"request": {
+		"url": "/ssbtek",
+		"method": "POST"
+	},
+	"response": {
+		"fault": "EMPTY_RESPONSE"
+	}
+}

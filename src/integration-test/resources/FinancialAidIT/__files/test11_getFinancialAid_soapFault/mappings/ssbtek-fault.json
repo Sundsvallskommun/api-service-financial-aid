@@ -1,0 +1,13 @@
+{
+	"request": {
+		"url": "/ssbtek",
+		"method": "POST"
+	},
+	"response": {
+		"status": 500,
+		"headers": {
+			"Content-Type": "text/xml;charset=UTF-8"
+		},
+		"body": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"><soapenv:Body><soapenv:Fault><faultcode>soapenv:Server</faultcode><faultstring>Fault string for 199001011234</faultstring><detail><ssbt:hamtaBastjanstInformationFault xmlns:ssbt=\"http://schema.forsakringskassan.se/integration/ssbt/10\"><ssbt:felkod>SSBT-TEST</ssbt:felkod><ssbt:felmeddelande>Felmeddelande for 199001011234</ssbt:felmeddelande></ssbt:hamtaBastjanstInformationFault></detail></soapenv:Fault></soapenv:Body></soapenv:Envelope>"
+	}
+}
