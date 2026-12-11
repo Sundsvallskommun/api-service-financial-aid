@@ -32,7 +32,7 @@ SSBTEK is the only system the service calls. See [ssbtek.md](ssbtek.md).
 |           Layer           |                           Package                            |                                                                 Classes                                                                  |
 |---------------------------|--------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
 | API                       | `se.sundsvall.financialaid.api`                              | `FinancialAidResource`                                                                                                                   |
-| API model                 | `se.sundsvall.financialaid.api.model`                        | `AgencyStatus`                                                                                                                           |
+| API model                 | `se.sundsvall.financialaid.api.model`                        | `FinancialAidResponse`, `AgencyStatuses`, `AgencyStatus`                                                                                 |
 | Integration               | `se.sundsvall.financialaid.integration.ssbtek`               | `SSBTEKIntegration` builds the request, logs the outcome and maps the response. `SSBTEKClient` sends it and turns failures into problems |
 | Integration configuration | `se.sundsvall.financialaid.integration.ssbtek.configuration` | `SSBTEKConfiguration`, `SSBTEKProperties`                                                                                                |
 | Mapping                   | `se.sundsvall.financialaid.service`                          | `ResponseMapper` (one method per agency), `XmlToJsonUtil`                                                                                |
@@ -45,8 +45,9 @@ A request runs like this:
 1. `FinancialAidResource` passes the query parameters unchanged to `SSBTEKIntegration.getFinancialAid`.
 2. `SSBTEKIntegration` builds a `hamtaBastjanstInformation` request with all seven agencies included, and
    `SSBTEKClient` sends it.
-3. `SSBTEKIntegration` maps each agency's answer to a `Map` with `ResponseMapper` and returns the seven maps keyed as
-   in the table above, and under `status` one `AgencyStatus` per agency.
+3. `SSBTEKIntegration` maps each agency's answer to a `Map` with `ResponseMapper` and returns a
+   `FinancialAidResponse`: one field per agency, keyed as in the table above, and `status` with one `AgencyStatus`
+   per agency.
 
 An agency without data gives an empty object. Its entry in `status` says why:
 

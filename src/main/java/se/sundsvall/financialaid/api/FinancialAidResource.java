@@ -6,7 +6,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import java.time.LocalDate;
-import java.util.Map;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -19,6 +18,7 @@ import se.sundsvall.dept44.common.validators.annotation.ValidMunicipalityId;
 import se.sundsvall.dept44.common.validators.annotation.ValidPersonalNumber;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.violations.ConstraintViolationProblem;
+import se.sundsvall.financialaid.api.model.FinancialAidResponse;
 import se.sundsvall.financialaid.integration.ssbtek.SSBTEKIntegration;
 
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
@@ -52,15 +52,10 @@ class FinancialAidResource {
 	@GetMapping(produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Fetch what the agencies know about a person for a period", responses = {
 		@ApiResponse(responseCode = "200",
-			description = """
-				One object per agency (af, csn, fk, skv, so, tns, miv) with its data, empty when there is none, \
-				and an object status with one entry per agency. An entry has result: DATA, NO_DATA, ERROR or NOT_ASKED; \
-				fromDate and toDate: the period the agency was asked about, absent when NOT_ASKED; errorSource (SSBT or BT) \
-				and errorCode when the agency answered with an error, absent when SSBTEK left the agency out of its answer. \
-				Anything that depends on the person, such as an agency not knowing them, is reported here and never as 4xx.""",
+			description = "Anything that depends on the person, such as an agency not knowing them, is reported in status and never as 4xx",
 			useReturnTypeSchema = true)
 	})
-	ResponseEntity<Map<String, Map<String, Object>>> getFinancialAidBasis(
+	ResponseEntity<FinancialAidResponse> getFinancialAidBasis(
 		@PathVariable @ValidMunicipalityId final String municipalityId,
 		@RequestParam @ValidPersonalNumber final String personalNumber,
 		@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) final LocalDate fromDate,

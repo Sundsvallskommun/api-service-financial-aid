@@ -30,5 +30,4 @@ response saying so. Only the log told these cases apart.
 - The caller can tell no data from no answer, and sees the period each agency answered for.
 - An agency that answers with an error when it does not know the person is `ERROR`, not `NO_DATA`. TODO: which
   `felkod` each agency uses for that, if any.
-- `status` is a reserved key: an agency can never be keyed `status`.
 

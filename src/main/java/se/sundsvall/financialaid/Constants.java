@@ -24,10 +24,6 @@ public final class Constants {
 
 	// Migrationsverket
 	public static final String AGENCY_MIV = "miv";
-
-	// The key next to the agency keys that holds each agency's status
-	public static final String RESPONSE_STATUS = "status";
-
 	// LEFI JSON-mall; placeholder: personnummer, fromDatum, tomDatum.
 	//
 	// The benefit codes are the complete enums from the LEFI v9 contract

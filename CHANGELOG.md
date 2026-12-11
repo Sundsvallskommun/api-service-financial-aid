@@ -6,6 +6,7 @@ Every change to the service, newest date first. One short line per change.
 
 - Return each agency's result, period and error code under status in the response.
 - List the 400, 500, 502 and 503 responses in the OpenAPI specification.
+- Describe the response, each agency and each agency's status in the OpenAPI specification.
 
 ## 2026-12-09
 
