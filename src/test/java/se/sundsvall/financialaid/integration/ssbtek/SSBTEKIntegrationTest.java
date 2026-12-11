@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -202,7 +203,7 @@ class SSBTEKIntegrationTest {
 		final var result = integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
 
 		assertThat(List.of(result.af(), result.csn(), result.fk(), result.skv(), result.so(), result.tns(), result.miv()))
-			.allSatisfy(agency -> assertThat(agency).isEmpty());
+			.containsOnly(Map.of());
 	}
 
 	@Test
