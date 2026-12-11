@@ -24,7 +24,6 @@ public final class Constants {
 
 	// Migrationsverket
 	public static final String AGENCY_MIV = "miv";
-
 	// LEFI JSON-mall; placeholder: personnummer, fromDatum, tomDatum.
 	//
 	// The benefit codes are the complete enums from the LEFI v9 contract

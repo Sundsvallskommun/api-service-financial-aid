@@ -1,7 +1,6 @@
 package se.sundsvall.financialaid.api;
 
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -9,6 +8,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import se.sundsvall.financialaid.api.model.FinancialAidResponse;
 import se.sundsvall.financialaid.integration.ssbtek.SSBTEKIntegration;
 
 import static java.time.Month.JANUARY;
@@ -34,8 +34,7 @@ class FinancialAidResourceTest {
 
 	@Test
 	void getFinancialAid_Basis_returnsOkWithIntegrationResult() {
-		final Map<String, Map<String, Object>> expected = new LinkedHashMap<>();
-		expected.put("csn", Map.of("foo", "bar"));
+		final var expected = new FinancialAidResponse(Map.of(), Map.of("foo", "bar"), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), null);
 		when(ssbtekIntegration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE)).thenReturn(expected);
 
 		final var response = resource.getFinancialAidBasis(MUNICIPALITY_ID, PERSONAL_NUMBER, FROM_DATE, TO_DATE);
@@ -48,8 +47,6 @@ class FinancialAidResourceTest {
 
 	@Test
 	void getFinancialAid_Basis_passesParametersThroughUnchanged() {
-		when(ssbtekIntegration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE)).thenReturn(Map.of());
-
 		resource.getFinancialAidBasis(MUNICIPALITY_ID, PERSONAL_NUMBER, FROM_DATE, TO_DATE);
 
 		verify(ssbtekIntegration).getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
