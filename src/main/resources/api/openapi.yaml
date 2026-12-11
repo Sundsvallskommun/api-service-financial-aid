@@ -14,6 +14,7 @@ paths:
     get:
       tags:
         - financial-aid-resource
+      summary: Fetch what the agencies know about a person for a period
       operationId: getFinancialAidBasis
       parameters:
         - name: municipalityId
@@ -40,7 +41,7 @@ paths:
             format: date
       responses:
         "200":
-          description: OK
+          description: "One object per agency (af, csn, fk, skv, so, tns, miv) with its data, empty when there is none, and an object status with one entry per agency. An entry has result: DATA, NO_DATA, ERROR or NOT_ASKED; fromDate and toDate: the period the agency was asked about, absent when NOT_ASKED; errorSource (SSBT or BT) and errorCode when the agency answered with an error, absent when SSBTEK left the agency out of its answer. Anything that depends on the person, such as an agency not knowing them, is reported here and never as 4xx."
           content:
             application/json:
               schema:
@@ -48,6 +49,33 @@ paths:
                 additionalProperties:
                   type: object
                   additionalProperties: { }
+        "400":
+          description: "The request is invalid: a parameter is missing or malformed, fromDate is after toDate, toDate is in the future, or fromDate is more than 24 months back"
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "500":
+          description: An agency's answer could not be parsed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: SSBTEK answered with a fault or could not be reached
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Calls to SSBTEK are paused after repeated failures. Never caused
+            by the person asked about
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api-docs:
     get:
       tags:
@@ -65,4 +93,48 @@ paths:
       x-throttling-tier: Unlimited
       x-wso2-mutual-ssl: Optional
 components:
+  schemas:
+    Problem:
+      type: object
+      properties:
+        instance:
+          type: string
+          format: uri
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        detail:
+          type: string
+        status:
+          type: integer
+          format: int32
+    ConstraintViolationProblem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        status:
+          type: integer
+          format: int32
+        violations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Violation"
+        title:
+          type: string
+        instance:
+          type: string
+          format: uri
+        detail:
+          type: string
+    Violation:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
   securitySchemes: { }

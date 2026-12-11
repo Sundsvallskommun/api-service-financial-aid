@@ -16,12 +16,14 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 import se.sundsvall.dept44.requestid.RequestId;
 import se.sundsvall.financialaid.Constants;
+import se.sundsvall.financialaid.api.model.AgencyStatus;
 import ssbtek.ArbetsformedlingenSvar;
 import ssbtek.CsnSvar;
 import ssbtek.CsnSvarsData;
 import ssbtek.FkSvarsData;
 import ssbtek.ForsakringskassanSvar;
 import ssbtek.KallaEnum;
+import ssbtek.MigrationsverketSvar;
 import ssbtek.SammansattBastjanstFraga;
 import ssbtek.SammansattBastjanstSvar;
 import ssbtek.SammansattBastjanstSvarData;
@@ -31,14 +33,20 @@ import static java.time.Month.FEBRUARY;
 import static java.time.Month.JANUARY;
 import static java.time.Month.JULY;
 import static java.time.Month.JUNE;
+import static java.time.Month.MAY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static se.sundsvall.financialaid.api.model.AgencyStatus.RESULT_DATA;
+import static se.sundsvall.financialaid.api.model.AgencyStatus.RESULT_ERROR;
+import static se.sundsvall.financialaid.api.model.AgencyStatus.RESULT_NOT_ASKED;
+import static se.sundsvall.financialaid.api.model.AgencyStatus.RESULT_NO_DATA;
 
 @ExtendWith({
 	MockitoExtension.class, OutputCaptureExtension.class
@@ -189,7 +197,7 @@ class SSBTEKIntegrationTest {
 	}
 
 	@Test
-	void getFinancialAid_returnsMapWithAllAgencyKeys() {
+	void getFinancialAid_returnsMapWithAllAgencyKeysAndStatus() {
 		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
 
 		final var result = integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
@@ -201,8 +209,65 @@ class SSBTEKIntegrationTest {
 			Constants.AGENCY_SKV,
 			Constants.AGENCY_SO,
 			Constants.AGENCY_TNS,
-			Constants.AGENCY_MIV)
-			.allSatisfy((key, value) -> assertThat(value).isEqualTo(Map.of()));
+			Constants.AGENCY_MIV,
+			Constants.RESPONSE_STATUS);
+		assertThat(result).allSatisfy((key, value) -> {
+			if (!Constants.RESPONSE_STATUS.equals(key)) {
+				assertThat(value).isEqualTo(Map.of());
+			}
+		});
+	}
+
+	@Test
+	void getFinancialAid_returnsStatusWithResultAndPeriodPerAgency() {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withAF(new ArbetsformedlingenSvar().withError(new ssbtek.Error()
+				.withKalla(KallaEnum.BT)
+				.withFelkod("303")
+				.withFelmeddelande("Angiven period är större än tolv månader")))
+			.withCSN(new CsnSvar().withData(new CsnSvarsData().withSvar("<svar><a>1</a></svar>".getBytes(StandardCharsets.UTF_8))))
+			.withFK(new ForsakringskassanSvar());
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		final var status = integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE).get(Constants.RESPONSE_STATUS);
+
+		assertThat(status).containsExactly(
+			entry(Constants.AGENCY_AF, new AgencyStatus(RESULT_ERROR, FROM_DATE, TO_DATE, "BT", "303")),
+			entry(Constants.AGENCY_CSN, new AgencyStatus(RESULT_DATA, LocalDate.of(2025, MAY, 15), TO_DATE, null, null)),
+			entry(Constants.AGENCY_FK, new AgencyStatus(RESULT_NO_DATA, FROM_DATE, TO_DATE, null, null)),
+			entry(Constants.AGENCY_SKV, new AgencyStatus(RESULT_ERROR, FROM_DATE, TO_DATE, null, null)),
+			entry(Constants.AGENCY_SO, new AgencyStatus(RESULT_ERROR, FROM_DATE, TO_DATE, null, null)),
+			entry(Constants.AGENCY_TNS, new AgencyStatus(RESULT_ERROR, FROM_DATE, TO_DATE, null, null)),
+			entry(Constants.AGENCY_MIV, new AgencyStatus(RESULT_ERROR, FROM_DATE, TO_DATE, null, null)));
+	}
+
+	@Test
+	void getFinancialAid_withPeriodLongerThan12Months_returnsAfPeriodOfTheLast12Months() {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		final var status = integration.getFinancialAid(PERSONAL_NUMBER, TODAY.minusMonths(24).plusDays(1), TO_DATE).get(Constants.RESPONSE_STATUS);
+
+		assertThat(status.get(Constants.AGENCY_AF)).isEqualTo(new AgencyStatus(RESULT_ERROR, LocalDate.of(2024, JULY, 1), TO_DATE, null, null));
+	}
+
+	@Test
+	void getFinancialAid_withCsnNotAsked_returnsNotAskedWithoutPeriod() {
+		when(client.getBaseServiceInformation(any())).thenReturn(emptyResponse());
+
+		final var status = integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TODAY.minusMonths(2).minusDays(1)).get(Constants.RESPONSE_STATUS);
+
+		assertThat(status.get(Constants.AGENCY_CSN)).isEqualTo(new AgencyStatus(RESULT_NOT_ASKED, null, null, null, null));
+	}
+
+	@Test
+	void getFinancialAid_withErrorWithoutKalla_returnsErrorWithoutSource() {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withMIV(new MigrationsverketSvar().withError(new ssbtek.Error().withFelkod("200")));
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		final var status = integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE).get(Constants.RESPONSE_STATUS);
+
+		assertThat(status.get(Constants.AGENCY_MIV)).isEqualTo(new AgencyStatus(RESULT_ERROR, FROM_DATE, TO_DATE, null, "200"));
 	}
 
 	@Test

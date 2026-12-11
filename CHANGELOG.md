@@ -2,6 +2,11 @@
 
 Every change to the service, newest date first. One short line per change.
 
+## 2026-12-11
+
+- Return each agency's result, period and error code under status in the response.
+- List the 400, 500, 502 and 503 responses in the OpenAPI specification.
+
 ## 2026-12-09
 
 - Log the error message of each agency that answers with an error.

@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.requestid.RequestId;
 import se.sundsvall.financialaid.Constants;
+import se.sundsvall.financialaid.api.model.AgencyStatus;
 import se.sundsvall.financialaid.service.ResponseMapper;
 import ssbtek.AkassornasSamorganisation;
 import ssbtek.AkassornasSamorganisationSvar;
@@ -29,6 +30,7 @@ import ssbtek.ForsakringskassanFraga;
 import ssbtek.ForsakringskassanSvar;
 import ssbtek.GenerellaFrageparametrar;
 import ssbtek.Ingivare;
+import ssbtek.KallaEnum;
 import ssbtek.Migrationsverket;
 import ssbtek.MigrationsverketSvar;
 import ssbtek.SammansattBastjanstFraga;
@@ -42,6 +44,10 @@ import ssbtek.TransportstyrelsenSvar;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
+import static se.sundsvall.financialaid.api.model.AgencyStatus.RESULT_DATA;
+import static se.sundsvall.financialaid.api.model.AgencyStatus.RESULT_ERROR;
+import static se.sundsvall.financialaid.api.model.AgencyStatus.RESULT_NOT_ASKED;
+import static se.sundsvall.financialaid.api.model.AgencyStatus.RESULT_NO_DATA;
 
 @Component
 public class SSBTEKIntegration {
@@ -88,7 +94,46 @@ public class SSBTEKIntegration {
 		final var responseData = response.getSvarsdata();
 		logAgencyOutcomes(request.getSpecifikaFrageparametrar(), responseData, SSBTEKClient.measureMillisecondsSince(start));
 
-		return mapResponse(responseData);
+		final var result = mapResponse(responseData);
+		result.put(Constants.RESPONSE_STATUS, createAgencyStatuses(request, responseData));
+		return result;
+	}
+
+	private static Map<String, Object> createAgencyStatuses(final SammansattBastjanstFraga request, final SammansattBastjanstSvarData responseData) {
+		final var asked = request.getSpecifikaFrageparametrar();
+		final var generalPeriod = request.getGenerellaFrageparametrar().getTidsperiod();
+		final var statuses = new LinkedHashMap<String, Object>();
+		statuses.put(Constants.AGENCY_AF, createAgencyStatus(asked.getAF().isInkludera(), asked.getAF().getTidsperiod(), responseData.getAF(), ArbetsformedlingenSvar::getData, ArbetsformedlingenSvar::getError));
+		statuses.put(Constants.AGENCY_CSN, createAgencyStatus(asked.getCSN().isInkludera(), asked.getCSN().getTidsperiod(), responseData.getCSN(), CsnSvar::getData, CsnSvar::getError));
+		statuses.put(Constants.AGENCY_FK, createAgencyStatus(asked.getFK().isInkludera(), generalPeriod, responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError));
+		statuses.put(Constants.AGENCY_SKV, createAgencyStatus(asked.getSKV().isInkludera(), generalPeriod, responseData.getSKV(), SkatteverketSvar::getData, SkatteverketSvar::getError));
+		statuses.put(Constants.AGENCY_SO, createAgencyStatus(asked.getSO().isInkludera(), generalPeriod, responseData.getSO(), AkassornasSamorganisationSvar::getData, AkassornasSamorganisationSvar::getError));
+		statuses.put(Constants.AGENCY_TNS, createAgencyStatus(asked.getTNS().isInkludera(), generalPeriod, responseData.getTNS(), TransportstyrelsenSvar::getData, TransportstyrelsenSvar::getError));
+		statuses.put(Constants.AGENCY_MIV, createAgencyStatus(asked.getMIV().isInkludera(), generalPeriod, responseData.getMIV(), MigrationsverketSvar::getData, MigrationsverketSvar::getError));
+		return statuses;
+	}
+
+	/**
+	 * An agency SSBTEK left out of the response is reported as ERROR without a source or code: whether it has data is
+	 * unknown.
+	 */
+	private static <T> AgencyStatus createAgencyStatus(final boolean asked, final Tidsperiod period, final T agencyResponse, final Function<T, Object> data, final Function<T, ssbtek.Error> error) {
+		if (!asked) {
+			return new AgencyStatus(RESULT_NOT_ASKED, null, null, null, null);
+		}
+		final var fromDate = toLocalDate(period.getFromDatum());
+		final var toDate = toLocalDate(period.getTomDatum());
+		if (agencyResponse == null) {
+			return new AgencyStatus(RESULT_ERROR, fromDate, toDate, null, null);
+		}
+		final var agencyError = error.apply(agencyResponse);
+		if (agencyError != null) {
+			final var errorSource = Optional.ofNullable(agencyError.getKalla()).map(KallaEnum::value).orElse(null);
+			return new AgencyStatus(RESULT_ERROR, fromDate, toDate, errorSource, agencyError.getFelkod());
+		}
+		return Optional.ofNullable(data.apply(agencyResponse))
+			.map(present -> new AgencyStatus(RESULT_DATA, fromDate, toDate, null, null))
+			.orElse(new AgencyStatus(RESULT_NO_DATA, fromDate, toDate, null, null));
 	}
 
 	private static void logAgencyOutcomes(final SpecifikaFrageparametrar asked, final SammansattBastjanstSvarData responseData, final long durationMs) {
@@ -242,5 +287,9 @@ public class SSBTEKIntegration {
 
 	private static XMLGregorianCalendar toXmlDate(final LocalDate date) {
 		return DATATYPE_FACTORY.newXMLGregorianCalendar(date.toString());
+	}
+
+	private static LocalDate toLocalDate(final XMLGregorianCalendar date) {
+		return LocalDate.of(date.getYear(), date.getMonth(), date.getDay());
 	}
 }

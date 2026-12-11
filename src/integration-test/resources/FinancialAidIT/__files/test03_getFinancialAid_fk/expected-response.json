@@ -18,5 +18,42 @@
 	"skv": {},
 	"so": {},
 	"tns": {},
-	"miv": {}
+	"miv": {},
+	"status": {
+		"af": {
+			"result": "ERROR",
+			"fromDate": "2025-01-01",
+			"toDate": "2025-06-30"
+		},
+		"csn": {
+			"result": "ERROR",
+			"fromDate": "2025-05-15",
+			"toDate": "2025-06-30"
+		},
+		"fk": {
+			"result": "DATA",
+			"fromDate": "2025-01-01",
+			"toDate": "2025-06-30"
+		},
+		"skv": {
+			"result": "ERROR",
+			"fromDate": "2025-01-01",
+			"toDate": "2025-06-30"
+		},
+		"so": {
+			"result": "ERROR",
+			"fromDate": "2025-01-01",
+			"toDate": "2025-06-30"
+		},
+		"tns": {
+			"result": "ERROR",
+			"fromDate": "2025-01-01",
+			"toDate": "2025-06-30"
+		},
+		"miv": {
+			"result": "ERROR",
+			"fromDate": "2025-01-01",
+			"toDate": "2025-06-30"
+		}
+	}
 }

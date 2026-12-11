@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Amended by [0009](0009-agency-status-in-the-response.md)
 
 ## Context
 

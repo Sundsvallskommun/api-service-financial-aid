@@ -21,9 +21,9 @@ SSBTEK is the only system the service calls. See [ssbtek.md](ssbtek.md).
 
 ## Endpoints
 
-|                             Method and path                             |                                                            Does                                                            |
-|-------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
-| `GET /{municipalityId}/financial-aid?personalNumber=&fromDate=&toDate=` | Asks SSBTEK about `personalNumber` for the period `fromDate` to `toDate` (ISO dates) and returns one object per agency key |
+|                             Method and path                             |                                                                   Does                                                                   |
+|-------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| `GET /{municipalityId}/financial-aid?personalNumber=&fromDate=&toDate=` | Asks SSBTEK about `personalNumber` for the period `fromDate` to `toDate` (ISO dates) and returns one object per agency key, and `status` |
 
 `municipalityId` must be a valid municipality id but is otherwise not used. `personalNumber` must be twelve digits starting with 19 or 20.
 
@@ -32,6 +32,7 @@ SSBTEK is the only system the service calls. See [ssbtek.md](ssbtek.md).
 |           Layer           |                           Package                            |                                                                 Classes                                                                  |
 |---------------------------|--------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
 | API                       | `se.sundsvall.financialaid.api`                              | `FinancialAidResource`                                                                                                                   |
+| API model                 | `se.sundsvall.financialaid.api.model`                        | `AgencyStatus`                                                                                                                           |
 | Integration               | `se.sundsvall.financialaid.integration.ssbtek`               | `SSBTEKIntegration` builds the request, logs the outcome and maps the response. `SSBTEKClient` sends it and turns failures into problems |
 | Integration configuration | `se.sundsvall.financialaid.integration.ssbtek.configuration` | `SSBTEKConfiguration`, `SSBTEKProperties`                                                                                                |
 | Mapping                   | `se.sundsvall.financialaid.service`                          | `ResponseMapper` (one method per agency), `XmlToJsonUtil`                                                                                |
@@ -45,10 +46,20 @@ A request runs like this:
 2. `SSBTEKIntegration` builds a `hamtaBastjanstInformation` request with all seven agencies included, and
    `SSBTEKClient` sends it.
 3. `SSBTEKIntegration` maps each agency's answer to a `Map` with `ResponseMapper` and returns the seven maps keyed as
-   in the table above.
+   in the table above, and under `status` one `AgencyStatus` per agency.
 
-An agency that answered with an error, answered without data or did not answer at all gives an empty object in the
-response. The caller cannot tell these apart; only the log can (see Logging below).
+An agency without data gives an empty object. Its entry in `status` says why:
+
+|  `result`   |                                         When                                          |
+|-------------|---------------------------------------------------------------------------------------|
+| `DATA`      | The agency answered with data                                                         |
+| `NO_DATA`   | The agency answered with neither data nor an error                                    |
+| `ERROR`     | The agency answered with an error (`errorSource`, `errorCode`), or SSBTEK left it out |
+| `NOT_ASKED` | The service did not ask the agency, see [ssbtek.md](ssbtek.md)                        |
+
+Every entry but `NOT_ASKED` has `fromDate` and `toDate`: the period the agency was asked about, which for AF and CSN
+can be shorter than the one asked for. The agency's error message is not passed on (why:
+[0009](adr/0009-agency-status-in-the-response.md)).
 
 ## When something fails
 
@@ -62,7 +73,8 @@ response. The caller cannot tell these apart; only the log can (see Logging belo
 | The circuit breaker `ssbtek` is open                                                                         | `@CircuitBreaker` on `SSBTEKClient.getBaseServiceInformation` | 503                                             |
 | An agency's answer cannot be parsed                                                                          | `ResponseMapper`, `XmlToJsonUtil`                             | 500; the exception message names the agency     |
 
-The 502 detail is the same for every upstream failure, so the response says nothing about SSBTEK's internals or its
+Anything that depends on the person is reported in `status` with 200, never as 4xx. The OpenAPI specification lists
+these statuses. The 502 detail is the same for every upstream failure, so the response says nothing about SSBTEK's internals or its
 fault text. The cause is in the log. There is no resilience4j configuration in `application.yml`, so the circuit
 breaker runs with dept44's defaults.
 
