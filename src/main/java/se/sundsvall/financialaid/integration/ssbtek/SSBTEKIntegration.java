@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.xml.datatype.DatatypeFactory;
 import javax.xml.datatype.XMLGregorianCalendar;
@@ -66,6 +67,21 @@ public class SSBTEKIntegration {
 	private static final int ARENDEIDENTITET_MAX_LENGTH = 31;
 	private static final int LOGGED_MESSAGE_MAX_LENGTH = 500;
 
+	/**
+	 * AF and MIV answer with an error, not an empty answer, when they hold nothing on the person. The message is checked
+	 * too, as the codes are undocumented and AF's 500 may also mean a fault.
+	 */
+	private static final String PERSON_UNKNOWN_MESSAGE_START = "Det finns inga uppgifter";
+	private static final Predicate<ssbtek.Error> AF_PERSON_UNKNOWN = error -> hasKallaFelkodAndMessageStart(error, KallaEnum.BT, "500", PERSON_UNKNOWN_MESSAGE_START);
+	private static final Predicate<ssbtek.Error> MIV_PERSON_UNKNOWN = error -> hasKallaFelkodAndMessageStart(error, KallaEnum.SSBT, "200", PERSON_UNKNOWN_MESSAGE_START);
+	private static final Predicate<ssbtek.Error> NO_ERROR_MEANS_NO_DATA = error -> false;
+
+	/**
+	 * Temporary while Försäkringskassan troubleshoots why it fails to fetch actor information: lets the flow go on without
+	 * FK. Remove once FK answers again.
+	 */
+	private static final Predicate<ssbtek.Error> FK_ACTOR_INFORMATION_FAILURE = error -> hasKallaFelkodAndMessageStart(error, KallaEnum.BT, "403", "Fel uppstod när aktörsinformation skulle hämtas");
+
 	private static DatatypeFactory createDatatypeFactory() {
 		try {
 			return DatatypeFactory.newInstance();
@@ -110,20 +126,21 @@ public class SSBTEKIntegration {
 		final var asked = request.getSpecifikaFrageparametrar();
 		final var generalPeriod = request.getGenerellaFrageparametrar().getTidsperiod();
 		return new AgencyStatuses(
-			createAgencyStatus(asked.getAF().isInkludera(), asked.getAF().getTidsperiod(), responseData.getAF(), ArbetsformedlingenSvar::getData, ArbetsformedlingenSvar::getError),
-			createAgencyStatus(asked.getCSN().isInkludera(), asked.getCSN().getTidsperiod(), responseData.getCSN(), CsnSvar::getData, CsnSvar::getError),
-			createAgencyStatus(asked.getFK().isInkludera(), generalPeriod, responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError),
-			createAgencyStatus(asked.getSKV().isInkludera(), generalPeriod, responseData.getSKV(), SkatteverketSvar::getData, SkatteverketSvar::getError),
-			createAgencyStatus(asked.getSO().isInkludera(), generalPeriod, responseData.getSO(), AkassornasSamorganisationSvar::getData, AkassornasSamorganisationSvar::getError),
-			createAgencyStatus(asked.getTNS().isInkludera(), generalPeriod, responseData.getTNS(), TransportstyrelsenSvar::getData, TransportstyrelsenSvar::getError),
-			createAgencyStatus(asked.getMIV().isInkludera(), generalPeriod, responseData.getMIV(), MigrationsverketSvar::getData, MigrationsverketSvar::getError));
+			createAgencyStatus(asked.getAF().isInkludera(), asked.getAF().getTidsperiod(), responseData.getAF(), ArbetsformedlingenSvar::getData, ArbetsformedlingenSvar::getError, AF_PERSON_UNKNOWN),
+			createAgencyStatus(asked.getCSN().isInkludera(), asked.getCSN().getTidsperiod(), responseData.getCSN(), CsnSvar::getData, CsnSvar::getError, NO_ERROR_MEANS_NO_DATA),
+			createAgencyStatus(asked.getFK().isInkludera(), generalPeriod, responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError, FK_ACTOR_INFORMATION_FAILURE),
+			createAgencyStatus(asked.getSKV().isInkludera(), generalPeriod, responseData.getSKV(), SkatteverketSvar::getData, SkatteverketSvar::getError, NO_ERROR_MEANS_NO_DATA),
+			createAgencyStatus(asked.getSO().isInkludera(), generalPeriod, responseData.getSO(), AkassornasSamorganisationSvar::getData, AkassornasSamorganisationSvar::getError, NO_ERROR_MEANS_NO_DATA),
+			createAgencyStatus(asked.getTNS().isInkludera(), generalPeriod, responseData.getTNS(), TransportstyrelsenSvar::getData, TransportstyrelsenSvar::getError, NO_ERROR_MEANS_NO_DATA),
+			createAgencyStatus(asked.getMIV().isInkludera(), generalPeriod, responseData.getMIV(), MigrationsverketSvar::getData, MigrationsverketSvar::getError, MIV_PERSON_UNKNOWN));
 	}
 
 	/**
 	 * An agency SSBTEK left out of the response is reported as ERROR without a source or code: whether it has data is
 	 * unknown.
 	 */
-	private static <T> AgencyStatus createAgencyStatus(final boolean asked, final Tidsperiod period, final T agencyResponse, final Function<T, Object> data, final Function<T, ssbtek.Error> error) {
+	private static <T> AgencyStatus createAgencyStatus(final boolean asked, final Tidsperiod period, final T agencyResponse, final Function<T, Object> data, final Function<T, ssbtek.Error> error,
+		final Predicate<ssbtek.Error> meansNoData) {
 		if (!asked) {
 			return new AgencyStatus(RESULT_NOT_ASKED, null, null, null, null);
 		}
@@ -134,6 +151,9 @@ public class SSBTEKIntegration {
 		}
 		final var agencyError = error.apply(agencyResponse);
 		if (agencyError != null) {
+			if (meansNoData.test(agencyError)) {
+				return new AgencyStatus(RESULT_NO_DATA, fromDate, toDate, null, null);
+			}
 			final var errorSource = Optional.ofNullable(agencyError.getKalla()).map(KallaEnum::value).orElse(null);
 			return new AgencyStatus(RESULT_ERROR, fromDate, toDate, errorSource, agencyError.getFelkod());
 		}
@@ -142,19 +162,26 @@ public class SSBTEKIntegration {
 			.orElse(new AgencyStatus(RESULT_NO_DATA, fromDate, toDate, null, null));
 	}
 
+	private static boolean hasKallaFelkodAndMessageStart(final ssbtek.Error error, final KallaEnum kalla, final String felkod, final String messageStart) {
+		return error.getKalla() == kalla
+			&& felkod.equals(error.getFelkod())
+			&& error.getFelmeddelande().stream().anyMatch(message -> message.startsWith(messageStart));
+	}
+
 	private static void logAgencyOutcomes(final SpecifikaFrageparametrar asked, final SammansattBastjanstSvarData responseData, final long durationMs) {
 		LOG.info("SSBTEK response status: af={}, csn={}, fk={}, skv={}, so={}, tns={}, miv={}, durationMs={}",
-			describeAgencyOutcome(asked.getAF().isInkludera(), responseData.getAF(), ArbetsformedlingenSvar::getData, ArbetsformedlingenSvar::getError),
-			describeAgencyOutcome(asked.getCSN().isInkludera(), responseData.getCSN(), CsnSvar::getData, CsnSvar::getError),
-			describeAgencyOutcome(asked.getFK().isInkludera(), responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError),
-			describeAgencyOutcome(asked.getSKV().isInkludera(), responseData.getSKV(), SkatteverketSvar::getData, SkatteverketSvar::getError),
-			describeAgencyOutcome(asked.getSO().isInkludera(), responseData.getSO(), AkassornasSamorganisationSvar::getData, AkassornasSamorganisationSvar::getError),
-			describeAgencyOutcome(asked.getTNS().isInkludera(), responseData.getTNS(), TransportstyrelsenSvar::getData, TransportstyrelsenSvar::getError),
-			describeAgencyOutcome(asked.getMIV().isInkludera(), responseData.getMIV(), MigrationsverketSvar::getData, MigrationsverketSvar::getError),
+			describeAgencyOutcome(asked.getAF().isInkludera(), responseData.getAF(), ArbetsformedlingenSvar::getData, ArbetsformedlingenSvar::getError, AF_PERSON_UNKNOWN),
+			describeAgencyOutcome(asked.getCSN().isInkludera(), responseData.getCSN(), CsnSvar::getData, CsnSvar::getError, NO_ERROR_MEANS_NO_DATA),
+			describeAgencyOutcome(asked.getFK().isInkludera(), responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError, FK_ACTOR_INFORMATION_FAILURE),
+			describeAgencyOutcome(asked.getSKV().isInkludera(), responseData.getSKV(), SkatteverketSvar::getData, SkatteverketSvar::getError, NO_ERROR_MEANS_NO_DATA),
+			describeAgencyOutcome(asked.getSO().isInkludera(), responseData.getSO(), AkassornasSamorganisationSvar::getData, AkassornasSamorganisationSvar::getError, NO_ERROR_MEANS_NO_DATA),
+			describeAgencyOutcome(asked.getTNS().isInkludera(), responseData.getTNS(), TransportstyrelsenSvar::getData, TransportstyrelsenSvar::getError, NO_ERROR_MEANS_NO_DATA),
+			describeAgencyOutcome(asked.getMIV().isInkludera(), responseData.getMIV(), MigrationsverketSvar::getData, MigrationsverketSvar::getError, MIV_PERSON_UNKNOWN),
 			durationMs);
 	}
 
-	private static <T> String describeAgencyOutcome(final boolean asked, final T agencyResponse, final Function<T, Object> data, final Function<T, ssbtek.Error> error) {
+	private static <T> String describeAgencyOutcome(final boolean asked, final T agencyResponse, final Function<T, Object> data, final Function<T, ssbtek.Error> error,
+		final Predicate<ssbtek.Error> meansNoData) {
 		if (!asked) {
 			return "NOT_ASKED";
 		}
@@ -163,8 +190,9 @@ public class SSBTEKIntegration {
 		}
 		final var agencyError = error.apply(agencyResponse);
 		if (agencyError != null) {
+			final var outcome = Optional.of(agencyError).filter(meansNoData).map(noData -> "NO_DATA").orElse("ERROR");
 			final var felmeddelande = String.join("; ", agencyError.getFelmeddelande());
-			return "ERROR(%s/%s: %s)".formatted(agencyError.getKalla(), sanitizeForLogging(agencyError.getFelkod()), prepareMessageForLogging(felmeddelande));
+			return "%s(%s/%s: %s)".formatted(outcome, agencyError.getKalla(), sanitizeForLogging(agencyError.getFelkod()), prepareMessageForLogging(felmeddelande));
 		}
 		return Optional.ofNullable(data.apply(agencyResponse))
 			.map(present -> "DATA")

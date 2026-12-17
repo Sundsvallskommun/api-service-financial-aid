@@ -75,7 +75,9 @@ required. TODO: which certificate authority issues the certificate and who order
   `read-timeout` in `application.yml`). TODO: how long SSBTEK waits for a slow agency before it answers without it.
 - An agency failing does not fail the call. Its error comes back in the agency's `error` element with `kalla` (`SSBT`
   or `BT`), `felkod` and `felmeddelande`. The service logs all three and returns an empty object for that
-  agency, with `kalla` and `felkod` in its `status` entry.
+  agency, with `kalla` and `felkod` in its `status` entry. AF and MIV also answer with an error when they hold
+  nothing on the person, and that error is reported as `NO_DATA`, as is FK's `BT/403` for now; see
+  [architecture.md](architecture.md).
 - A SOAP fault can come from SSBTEK itself, with a `hamtaBastjanstInformationFault` detail holding `felkod`, or from a
   layer in front of it at Försäkringskassan, such as `FK.Emot.ErrorResponse`. The log names the detail element, which
   tells them apart.
