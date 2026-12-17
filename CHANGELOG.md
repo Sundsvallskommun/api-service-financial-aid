@@ -5,6 +5,7 @@ Every change to the service, newest date first. One short line per change.
 ## 2026-12-17
 
 - Report AF and MIV not knowing the person as NO_DATA instead of ERROR in status and the log.
+- Report FK's actor information error as NO_DATA in status and the log while Försäkringskassan troubleshoots it.
 
 ## 2026-12-11
 

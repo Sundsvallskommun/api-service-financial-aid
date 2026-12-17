@@ -51,12 +51,12 @@ A request runs like this:
 
 An agency without data gives an empty object. Its entry in `status` says why:
 
-|  `result`   |                                                                                                When                                                                                                 |
-|-------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `DATA`      | The agency answered with data                                                                                                                                                                       |
-| `NO_DATA`   | The agency answered with neither data nor an error, or with the error AF (`BT/500`) or MIV (`SSBT/200`), with a message starting "Det finns inga uppgifter", gives for a person it holds nothing on |
-| `ERROR`     | The agency answered with an error (`errorSource`, `errorCode`), or SSBTEK left it out                                                                                                               |
-| `NOT_ASKED` | The service did not ask the agency, see [ssbtek.md](ssbtek.md)                                                                                                                                      |
+|  `result`   |                                                                                                             When                                                                                                              |
+|-------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `DATA`      | The agency answered with data                                                                                                                                                                                                 |
+| `NO_DATA`   | The agency answered with neither data nor an error, or with the error AF (`BT/500`) or MIV (`SSBT/200`), with a message starting "Det finns inga uppgifter", gives for a person it holds nothing on, or for now FK's `BT/403` |
+| `ERROR`     | The agency answered with an error (`errorSource`, `errorCode`), or SSBTEK left it out                                                                                                                                         |
+| `NOT_ASKED` | The service did not ask the agency, see [ssbtek.md](ssbtek.md)                                                                                                                                                                |
 
 Every entry but `NOT_ASKED` has `fromDate` and `toDate`: the period the agency was asked about, which for AF and CSN
 can be shorter than the one asked for. The agency's error message is not passed on (why:

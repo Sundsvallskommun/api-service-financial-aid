@@ -267,6 +267,32 @@ class SSBTEKIntegrationTest {
 	}
 
 	@Test
+	void getFinancialAid_withFkFailingToFetchActorInformation_returnsAndLogsNoData(final CapturedOutput output) {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withFK(new ForsakringskassanSvar().withError(new ssbtek.Error()
+				.withKalla(KallaEnum.BT)
+				.withFelkod("403")
+				.withFelmeddelande("Fel uppstod när aktörsinformation skulle hämtas.")));
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		final var result = integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
+
+		assertThat(result.status().fk()).isEqualTo(new AgencyStatus(RESULT_NO_DATA, FROM_DATE, TO_DATE, null, null));
+		assertThat(output.getOut()).contains("fk=NO_DATA(BT/403: Fel uppstod när aktörsinformation skulle hämtas.)");
+	}
+
+	@Test
+	void getFinancialAid_withFk403AndAnotherMessage_returnsError() {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withFK(new ForsakringskassanSvar().withError(new ssbtek.Error().withKalla(KallaEnum.BT).withFelkod("403").withFelmeddelande("Forbidden")));
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		final var status = integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE).status();
+
+		assertThat(status.fk()).isEqualTo(new AgencyStatus(RESULT_ERROR, FROM_DATE, TO_DATE, "BT", "403"));
+	}
+
+	@Test
 	void getFinancialAid_withPersonUnknownCodeFromAnotherSourceOrAgency_returnsError() {
 		final var responseData = new SammansattBastjanstSvarData()
 			.withAF(new ArbetsformedlingenSvar().withError(new ssbtek.Error().withKalla(KallaEnum.SSBT).withFelkod("500").withFelmeddelande("Det finns inga uppgifter")))

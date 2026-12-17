@@ -16,6 +16,13 @@
                         <ssbt:felmeddelande>Felaktig period</ssbt:felmeddelande>
                     </ssbt:error>
                 </ssbt:CSN>
+                <ssbt:FK>
+                    <ssbt:error>
+                        <ssbt:kalla>BT</ssbt:kalla>
+                        <ssbt:felkod>403</ssbt:felkod>
+                        <ssbt:felmeddelande>Fel uppstod när aktörsinformation skulle hämtas.</ssbt:felmeddelande>
+                    </ssbt:error>
+                </ssbt:FK>
                 <ssbt:MIV>
                     <ssbt:error>
                         <ssbt:kalla>SSBT</ssbt:kalla>

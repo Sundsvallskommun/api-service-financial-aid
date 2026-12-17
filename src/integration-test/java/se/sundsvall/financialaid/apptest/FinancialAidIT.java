@@ -159,7 +159,8 @@ class FinancialAidIT extends AbstractAppTest {
 			.sendRequestAndVerifyResponse();
 
 		assertThat(readServiceLogLines(output))
-			.anyMatch(line -> line.contains("SSBTEK response status: af=NO_DATA(BT/500: Det finns inga uppgifter om den efterfrågade personen hos Arbetsförmedlingen.), csn=ERROR(BT/-1006: Felaktig period)"));
+			.anyMatch(line -> line.contains(
+				"SSBTEK response status: af=NO_DATA(BT/500: Det finns inga uppgifter om den efterfrågade personen hos Arbetsförmedlingen.), csn=ERROR(BT/-1006: Felaktig period), fk=NO_DATA(BT/403: Fel uppstod när aktörsinformation skulle hämtas.)"));
 	}
 
 	/**

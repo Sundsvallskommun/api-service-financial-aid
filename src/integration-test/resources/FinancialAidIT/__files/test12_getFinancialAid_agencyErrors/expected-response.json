@@ -20,7 +20,7 @@
 			"errorCode": "-1006"
 		},
 		"fk": {
-			"result": "ERROR",
+			"result": "NO_DATA",
 			"fromDate": "2025-01-01",
 			"toDate": "2025-06-30"
 		},

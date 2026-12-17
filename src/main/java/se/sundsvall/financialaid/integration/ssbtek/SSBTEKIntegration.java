@@ -76,6 +76,12 @@ public class SSBTEKIntegration {
 	private static final Predicate<ssbtek.Error> MIV_PERSON_UNKNOWN = error -> hasKallaFelkodAndMessageStart(error, KallaEnum.SSBT, "200", PERSON_UNKNOWN_MESSAGE_START);
 	private static final Predicate<ssbtek.Error> NO_ERROR_MEANS_NO_DATA = error -> false;
 
+	/**
+	 * Temporary while Försäkringskassan troubleshoots why it fails to fetch actor information: lets the flow go on without
+	 * FK. Remove once FK answers again.
+	 */
+	private static final Predicate<ssbtek.Error> FK_ACTOR_INFORMATION_FAILURE = error -> hasKallaFelkodAndMessageStart(error, KallaEnum.BT, "403", "Fel uppstod när aktörsinformation skulle hämtas");
+
 	private static DatatypeFactory createDatatypeFactory() {
 		try {
 			return DatatypeFactory.newInstance();
@@ -122,7 +128,7 @@ public class SSBTEKIntegration {
 		return new AgencyStatuses(
 			createAgencyStatus(asked.getAF().isInkludera(), asked.getAF().getTidsperiod(), responseData.getAF(), ArbetsformedlingenSvar::getData, ArbetsformedlingenSvar::getError, AF_PERSON_UNKNOWN),
 			createAgencyStatus(asked.getCSN().isInkludera(), asked.getCSN().getTidsperiod(), responseData.getCSN(), CsnSvar::getData, CsnSvar::getError, NO_ERROR_MEANS_NO_DATA),
-			createAgencyStatus(asked.getFK().isInkludera(), generalPeriod, responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError, NO_ERROR_MEANS_NO_DATA),
+			createAgencyStatus(asked.getFK().isInkludera(), generalPeriod, responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError, FK_ACTOR_INFORMATION_FAILURE),
 			createAgencyStatus(asked.getSKV().isInkludera(), generalPeriod, responseData.getSKV(), SkatteverketSvar::getData, SkatteverketSvar::getError, NO_ERROR_MEANS_NO_DATA),
 			createAgencyStatus(asked.getSO().isInkludera(), generalPeriod, responseData.getSO(), AkassornasSamorganisationSvar::getData, AkassornasSamorganisationSvar::getError, NO_ERROR_MEANS_NO_DATA),
 			createAgencyStatus(asked.getTNS().isInkludera(), generalPeriod, responseData.getTNS(), TransportstyrelsenSvar::getData, TransportstyrelsenSvar::getError, NO_ERROR_MEANS_NO_DATA),
@@ -166,7 +172,7 @@ public class SSBTEKIntegration {
 		LOG.info("SSBTEK response status: af={}, csn={}, fk={}, skv={}, so={}, tns={}, miv={}, durationMs={}",
 			describeAgencyOutcome(asked.getAF().isInkludera(), responseData.getAF(), ArbetsformedlingenSvar::getData, ArbetsformedlingenSvar::getError, AF_PERSON_UNKNOWN),
 			describeAgencyOutcome(asked.getCSN().isInkludera(), responseData.getCSN(), CsnSvar::getData, CsnSvar::getError, NO_ERROR_MEANS_NO_DATA),
-			describeAgencyOutcome(asked.getFK().isInkludera(), responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError, NO_ERROR_MEANS_NO_DATA),
+			describeAgencyOutcome(asked.getFK().isInkludera(), responseData.getFK(), ForsakringskassanSvar::getData, ForsakringskassanSvar::getError, FK_ACTOR_INFORMATION_FAILURE),
 			describeAgencyOutcome(asked.getSKV().isInkludera(), responseData.getSKV(), SkatteverketSvar::getData, SkatteverketSvar::getError, NO_ERROR_MEANS_NO_DATA),
 			describeAgencyOutcome(asked.getSO().isInkludera(), responseData.getSO(), AkassornasSamorganisationSvar::getData, AkassornasSamorganisationSvar::getError, NO_ERROR_MEANS_NO_DATA),
 			describeAgencyOutcome(asked.getTNS().isInkludera(), responseData.getTNS(), TransportstyrelsenSvar::getData, TransportstyrelsenSvar::getError, NO_ERROR_MEANS_NO_DATA),

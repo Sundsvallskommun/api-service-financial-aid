@@ -10,7 +10,7 @@ import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL;
 @Schema(description = "Whether an agency answered, and for which period")
 public record AgencyStatus(
 	@Schema(
-		description = "DATA: answered with data. NO_DATA: answered with neither data nor an error, or with the error af or miv gives for a person they hold nothing on. ERROR: answered with an error, or SSBTEK left the agency out of its answer. NOT_ASKED: the agency was not asked",
+		description = "DATA: answered with data. NO_DATA: answered with neither data nor an error, or with the error af or miv gives for a person they hold nothing on, or for now the error fk gives when it fails to fetch actor information. ERROR: answered with an error, or SSBTEK left the agency out of its answer. NOT_ASKED: the agency was not asked",
 		allowableValues = {
 			"DATA", "NO_DATA", "ERROR", "NOT_ASKED"
 		},

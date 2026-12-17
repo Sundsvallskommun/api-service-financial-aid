@@ -2,7 +2,7 @@
 
 ## Status
 
-Amended by [0010](0010-person-unknown-as-no-data.md)
+Amended by [0010](0010-person-unknown-as-no-data.md), [0011](0011-fk-actor-information-error-as-no-data.md)
 
 ## Context
 
@@ -29,5 +29,6 @@ response saying so. Only the log told these cases apart.
 
 - The caller can tell no data from no answer, and sees the period each agency answered for.
 - An agency that answers with an error when it does not know the person is `ERROR`, not `NO_DATA`. AF and MIV are
-  the exception, see [0010](0010-person-unknown-as-no-data.md).
+  the exception, see [0010](0010-person-unknown-as-no-data.md), and for now FK's `BT/403`, see
+  [0011](0011-fk-actor-information-error-as-no-data.md).
 
