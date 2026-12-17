@@ -2,6 +2,10 @@
 
 Every change to the service, newest date first. One short line per change.
 
+## 2026-12-17
+
+- Report AF and MIV not knowing the person as NO_DATA instead of ERROR in status and the log.
+
 ## 2026-12-11
 
 - Return each agency's result, period and error code under status in the response.

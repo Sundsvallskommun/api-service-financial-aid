@@ -144,7 +144,8 @@ components:
         result:
           type: string
           description: "DATA: answered with data. NO_DATA: answered with neither data\
-            \ nor an error. ERROR: answered with an error, or SSBTEK left the agency\
+            \ nor an error, or with the error af or miv gives for a person they hold\
+            \ nothing on. ERROR: answered with an error, or SSBTEK left the agency\
             \ out of its answer. NOT_ASKED: the agency was not asked"
           enum:
           - DATA

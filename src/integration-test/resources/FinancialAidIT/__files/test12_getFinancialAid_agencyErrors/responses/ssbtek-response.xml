@@ -1,0 +1,29 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+    <soap:Body>
+        <ssbt:hamtaBastjanstInformationResponse xmlns:ssbt="http://schema.forsakringskassan.se/integration/ssbt/10">
+            <ssbt:svarsdata>
+                <ssbt:AF>
+                    <ssbt:error>
+                        <ssbt:kalla>BT</ssbt:kalla>
+                        <ssbt:felkod>500</ssbt:felkod>
+                        <ssbt:felmeddelande>Det finns inga uppgifter om den efterfrågade personen hos Arbetsförmedlingen.</ssbt:felmeddelande>
+                    </ssbt:error>
+                </ssbt:AF>
+                <ssbt:CSN>
+                    <ssbt:error>
+                        <ssbt:kalla>BT</ssbt:kalla>
+                        <ssbt:felkod>-1006</ssbt:felkod>
+                        <ssbt:felmeddelande>Felaktig period</ssbt:felmeddelande>
+                    </ssbt:error>
+                </ssbt:CSN>
+                <ssbt:MIV>
+                    <ssbt:error>
+                        <ssbt:kalla>SSBT</ssbt:kalla>
+                        <ssbt:felkod>200</ssbt:felkod>
+                        <ssbt:felmeddelande>Det finns inga uppgifter om det efterfrågade personnumret 1990*******4 hos Migrationsverket</ssbt:felmeddelande>
+                    </ssbt:error>
+                </ssbt:MIV>
+            </ssbt:svarsdata>
+        </ssbt:hamtaBastjanstInformationResponse>
+    </soap:Body>
+</soap:Envelope>

@@ -248,6 +248,67 @@ class SSBTEKIntegrationTest {
 	}
 
 	@Test
+	void getFinancialAid_withAfAndMivNotKnowingThePerson_returnsNoData() {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withAF(new ArbetsformedlingenSvar().withError(new ssbtek.Error()
+				.withKalla(KallaEnum.BT)
+				.withFelkod("500")
+				.withFelmeddelande("Det finns inga uppgifter om den efterfrågade personen hos Arbetsförmedlingen.")))
+			.withMIV(new MigrationsverketSvar().withError(new ssbtek.Error()
+				.withKalla(KallaEnum.SSBT)
+				.withFelkod("200")
+				.withFelmeddelande("Det finns inga uppgifter om det efterfrågade personnumret hos Migrationsverket")));
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		final var status = integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE).status();
+
+		assertThat(status.af()).isEqualTo(new AgencyStatus(RESULT_NO_DATA, FROM_DATE, TO_DATE, null, null));
+		assertThat(status.miv()).isEqualTo(new AgencyStatus(RESULT_NO_DATA, FROM_DATE, TO_DATE, null, null));
+	}
+
+	@Test
+	void getFinancialAid_withPersonUnknownCodeFromAnotherSourceOrAgency_returnsError() {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withAF(new ArbetsformedlingenSvar().withError(new ssbtek.Error().withKalla(KallaEnum.SSBT).withFelkod("500").withFelmeddelande("Det finns inga uppgifter")))
+			.withFK(new ForsakringskassanSvar().withError(new ssbtek.Error().withKalla(KallaEnum.BT).withFelkod("500").withFelmeddelande("Det finns inga uppgifter")))
+			.withMIV(new MigrationsverketSvar().withError(new ssbtek.Error().withKalla(KallaEnum.BT).withFelkod("200").withFelmeddelande("Det finns inga uppgifter")));
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		final var status = integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE).status();
+
+		assertThat(status.af()).isEqualTo(new AgencyStatus(RESULT_ERROR, FROM_DATE, TO_DATE, "SSBT", "500"));
+		assertThat(status.fk()).isEqualTo(new AgencyStatus(RESULT_ERROR, FROM_DATE, TO_DATE, "BT", "500"));
+		assertThat(status.miv()).isEqualTo(new AgencyStatus(RESULT_ERROR, FROM_DATE, TO_DATE, "BT", "200"));
+	}
+
+	@Test
+	void getFinancialAid_withPersonUnknownCodeAndAnotherMessage_returnsError() {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withAF(new ArbetsformedlingenSvar().withError(new ssbtek.Error().withKalla(KallaEnum.BT).withFelkod("500").withFelmeddelande("Internal Server Error")))
+			.withMIV(new MigrationsverketSvar().withError(new ssbtek.Error().withKalla(KallaEnum.SSBT).withFelkod("200")));
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		final var status = integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE).status();
+
+		assertThat(status.af()).isEqualTo(new AgencyStatus(RESULT_ERROR, FROM_DATE, TO_DATE, "BT", "500"));
+		assertThat(status.miv()).isEqualTo(new AgencyStatus(RESULT_ERROR, FROM_DATE, TO_DATE, "SSBT", "200"));
+	}
+
+	@Test
+	void getFinancialAid_withAgencyNotKnowingThePerson_logsNoDataWithErrorMessage(final CapturedOutput output) {
+		final var responseData = new SammansattBastjanstSvarData()
+			.withAF(new ArbetsformedlingenSvar().withError(new ssbtek.Error()
+				.withKalla(KallaEnum.BT)
+				.withFelkod("500")
+				.withFelmeddelande("Det finns inga uppgifter om den efterfrågade personen hos Arbetsförmedlingen.")));
+		when(client.getBaseServiceInformation(any())).thenReturn(new SammansattBastjanstSvar().withSvarsdata(responseData));
+
+		integration.getFinancialAid(PERSONAL_NUMBER, FROM_DATE, TO_DATE);
+
+		assertThat(output.getOut()).contains("af=NO_DATA(BT/500: Det finns inga uppgifter om den efterfrågade personen hos Arbetsförmedlingen.)");
+	}
+
+	@Test
 	void getFinancialAid_withErrorWithoutKalla_returnsErrorWithoutSource() {
 		final var responseData = new SammansattBastjanstSvarData()
 			.withMIV(new MigrationsverketSvar().withError(new ssbtek.Error().withFelkod("200")));

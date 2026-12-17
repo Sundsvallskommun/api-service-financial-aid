@@ -17,5 +17,6 @@ Getting started and configuration are in the [root README](../README.md). Change
 | [adr/0007-log-agency-error-messages.md](adr/0007-log-agency-error-messages.md)                                             | Why agency error messages are logged, and what is still left out             |
 | [adr/0008-period-per-agency.md](adr/0008-period-per-agency.md)                                                             | Why the period is at most 24 months, and how it is cut for AF and CSN        |
 | [adr/0009-agency-status-in-the-response.md](adr/0009-agency-status-in-the-response.md)                                     | Why each agency's status is in the response, and what it leaves out          |
+| [adr/0010-person-unknown-as-no-data.md](adr/0010-person-unknown-as-no-data.md)                                             | Why AF and MIV not knowing the person is NO_DATA, not ERROR                  |
 
 Ownership, environments and contacts: Confluence. TODO: link to the service page.

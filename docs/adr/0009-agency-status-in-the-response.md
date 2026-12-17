@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Amended by [0010](0010-person-unknown-as-no-data.md)
 
 ## Context
 
@@ -28,6 +28,6 @@ response saying so. Only the log told these cases apart.
 ## Consequences
 
 - The caller can tell no data from no answer, and sees the period each agency answered for.
-- An agency that answers with an error when it does not know the person is `ERROR`, not `NO_DATA`. TODO: which
-  `felkod` each agency uses for that, if any.
+- An agency that answers with an error when it does not know the person is `ERROR`, not `NO_DATA`. AF and MIV are
+  the exception, see [0010](0010-person-unknown-as-no-data.md).
 

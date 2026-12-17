@@ -2,7 +2,7 @@
 
 ## Status
 
-Amended by [0009](0009-agency-status-in-the-response.md)
+Amended by [0009](0009-agency-status-in-the-response.md), [0010](0010-person-unknown-as-no-data.md)
 
 ## Context
 

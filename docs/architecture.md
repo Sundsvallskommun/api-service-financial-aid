@@ -51,12 +51,12 @@ A request runs like this:
 
 An agency without data gives an empty object. Its entry in `status` says why:
 
-|  `result`   |                                         When                                          |
-|-------------|---------------------------------------------------------------------------------------|
-| `DATA`      | The agency answered with data                                                         |
-| `NO_DATA`   | The agency answered with neither data nor an error                                    |
-| `ERROR`     | The agency answered with an error (`errorSource`, `errorCode`), or SSBTEK left it out |
-| `NOT_ASKED` | The service did not ask the agency, see [ssbtek.md](ssbtek.md)                        |
+|  `result`   |                                                                                                When                                                                                                 |
+|-------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `DATA`      | The agency answered with data                                                                                                                                                                       |
+| `NO_DATA`   | The agency answered with neither data nor an error, or with the error AF (`BT/500`) or MIV (`SSBT/200`), with a message starting "Det finns inga uppgifter", gives for a person it holds nothing on |
+| `ERROR`     | The agency answered with an error (`errorSource`, `errorCode`), or SSBTEK left it out                                                                                                               |
+| `NOT_ASKED` | The service did not ask the agency, see [ssbtek.md](ssbtek.md)                                                                                                                                      |
 
 Every entry but `NOT_ASKED` has `fromDate` and `toDate`: the period the agency was asked about, which for AF and CSN
 can be shorter than the one asked for. The agency's error message is not passed on (why:
@@ -87,7 +87,8 @@ The responses hold sensitive personal data, so logging is limited on purpose:
   `src/main/resources/META-INF/spring.factories` so that it wins over dept44's own setting. No request or response
   body is logged, incoming or outgoing.
 - The service logs the personal number on one line: `Received financial aid request`, with the dates.
-- `SSBTEK response status` logs, per agency, `DATA`, `EMPTY`, `MISSING`, `NOT_ASKED` or `ERROR(kalla/felkod: felmeddelande)`, and
+- `SSBTEK response status` logs, per agency, `DATA`, `EMPTY`, `MISSING`, `NOT_ASKED`, `ERROR(kalla/felkod: felmeddelande)` or, for an error reported as
+  `NO_DATA` in `status`, `NO_DATA(kalla/felkod: felmeddelande)`, and
   the call's duration. The agency's `felmeddelande` is logged unmasked, so it may hold personal data, the personal
   number included.
 - A SOAP fault logs the fault code, `felkod`, the names of the detail elements and the duration. The fault string and

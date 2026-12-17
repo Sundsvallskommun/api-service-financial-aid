@@ -149,6 +149,19 @@ class FinancialAidIT extends AbstractAppTest {
 			.noneMatch(line -> line.contains("Fault string for") || line.contains("Felmeddelande for"));
 	}
 
+	@Test
+	void test12_getFinancialAid_agencyErrors(final CapturedOutput output) {
+		setupCall()
+			.withServicePath(SERVICE_PATH)
+			.withHttpMethod(GET)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponse(EXPECTED_RESPONSE)
+			.sendRequestAndVerifyResponse();
+
+		assertThat(readServiceLogLines(output))
+			.anyMatch(line -> line.contains("SSBTEK response status: af=NO_DATA(BT/500: Det finns inga uppgifter om den efterfrågade personen hos Arbetsförmedlingen.), csn=ERROR(BT/-1006: Felaktig period)"));
+	}
+
 	/**
 	 * Leaves out WireMock's own entries, continuation lines included: it logs the stubbed response, fault string and all.
 	 */
